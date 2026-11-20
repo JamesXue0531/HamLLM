@@ -124,3 +124,34 @@ Rescoring is offline and free: after the fixes, recompute verdicts from the stor
 另外按本轮要求修了 **`strict_check` 法规频段/并列数字误伤**（评审意见中提到、上次提交未改）：`15` 条由 fail 改 pass，与金标准那 13 条分开计。VBE 0.45 V 与 1000× 单位错误的回归测试仍通过。
 
 建议项 5–6（合并三份 `assemble`、拆报表模块）本轮未做，不阻塞。Should-fix items 5–6 are not in this commit.
+
+## 第 2 轮 / Round 2 — `f945f08..d9ea944`（2026-11-20，America/New_York）
+
+**结论 Verdict：退回（只剩一项）/ Changes requested (one item left)**
+
+| 项目 Criterion | 分数 Score |
+|---|---|
+| 正确性 Correctness | 9 |
+| 边界与错误处理 Edge cases & error handling | 8 |
+| 安全 Security | 9 |
+| 可读性与命名 Readability & naming | 7 |
+| 测试覆盖 Test coverage | 8 |
+| 性能 Performance | 9 |
+
+第 1 轮的 1-4 条都修好了。我独立复核：测试 76 通过、2 xfail；已核验记录里和原文对不上的 0 条，假条款号 0 条，有 `judge_error` 的 0 条，每条都有 `audit_reasons`；`97.999z` 能被抓到，`97.3` 不会因为原文里有 `97.301` 而被误放。
+Round-1 items 1-4 are fixed. Independently checked: 76 pass, 2 xfail; among verified records, 0 gold mismatches, 0 fake citations, 0 with `judge_error`, and every record has `audit_reasons`; `97.999z` is caught and `97.3` is not let through because `97.301` appears.
+
+### 必须修改 / Must fix
+
+1. **把三份 `assemble` 的公共判定部分抽进 `common.py`（第 1 轮第 5 条升级为必须）。** `run_pilot.py:538`、`run_round2.py:487`、`run_fcc_part97.py:166` 各有一份几乎一样的判定流程。上一轮漏掉假条款号检查，正是因为复制出来的新版本少了一步，所以这已经实际造成过 bug，不再只是风格问题。请抽一个函数，比如 `score_record(seed, answer, expl, question, judge, judge_error) -> dict`，负责 gold_match、strict_check、Python 重算、假条款号、`judge_error` 和 `compute_script_verdict`，三个脚本都调用它；`reasons` 和 `audit_reasons` 由它统一生成，不要每处 append 两遍。现有 76 条测试应保持全绿。
+   **Extract the shared scoring core of the three `assemble` copies into `common.py` (Round-1 item 5, now required).** The previous round's missing fake-citation check happened precisely because a copied version lost a step, so this has already caused a bug. Add one helper, e.g. `score_record(seed, answer, expl, question, judge, judge_error) -> dict`, that does gold_match, strict_check, the Python recompute, fake citations, `judge_error` and `compute_script_verdict`; have all three scripts call it and build `reasons` / `audit_reasons` in one place. The existing 76 tests must stay green.
+
+### 不阻塞的建议 / Non-blocking
+
+- `fabricated_part97_citations` 会把 `97.5 MHz` 这类频率当成条款号（复现：`f(seed, "tune to 97.5 MHz")` 返回 `['97.5']`）。这样判 fail 偏保守，可以接受，但建议只匹配前面有 `§`、`Part`、`47 CFR`、`section` 或后面跟 `(a)` 的形式。
+  `97.5 MHz` is flagged as a citation; conservative but noisy. Consider requiring a `§` / `Part` / `47 CFR` / `section` prefix or a `(a)` suffix.
+- `run_fcc_part97.py` 现在有 779 行，`rescore_existing` 和报表函数建议拆到 `scripts/rescore.py` 和 `scripts/report.py`。
+  At 779 lines, move `rescore_existing` and the reporting functions into their own modules.
+
+这是第 2 轮，最多还有 1 轮。
+This was round 2; one round remains.
