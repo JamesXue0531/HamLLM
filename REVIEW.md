@@ -68,3 +68,45 @@ Items 1-4, 6 and 7 from Round 1 are fixed. Independently checked: `None`, a non-
   `ignored` repeats `isinstance(judge, dict)` three times; compute `j` once.
 - `requirements.txt` 没有锁版本，建议写上版本号，方便复现。
   Pin versions in `requirements.txt` for reproducibility.
+
+---
+
+# 分支 `data/fcc-part97` / Branch `data/fcc-part97`
+
+## 第 1 轮 / Round 1 — `83d1412..a7a2b59`（2026-11-20，America/New_York）
+
+**结论 Verdict：退回 / Changes requested**
+
+| 项目 Criterion | 分数 Score |
+|---|---|
+| 正确性 Correctness | 5 |
+| 边界与错误处理 Edge cases & error handling | 6 |
+| 安全 Security | 9 |
+| 可读性与命名 Readability & naming | 6 |
+| 测试覆盖 Test coverage | 4 |
+| 性能 Performance | 8 |
+
+### 必须修改 / Must fix
+
+1. **`scripts/run_fcc_part97.py:181-186` 法规题和官方原文对不上也不算失败，这一点需要 James 同意。** 数据里已核验的法规题中，闭卷有 10/15 条 `gold_match=False`，开卷有 3/84 条。所以报出来的"Part 97 闭卷 20 条通过 15 条"实际上只有 5 条和原文一致。要么恢复判 fail，要么改判 `unsure`，交人工或者用更准的比对方法。
+   **A regulation answer that doesn't match the official text no longer fails; James must approve this.** Among verified regulation records, closed-book has 10/15 with `gold_match=False` and open-book has 3/84. The reported "Part 97 closed-book 15/20 pass" is really 5/20 matching the official text. Restore fail, or make it `unsure` for human or better matching.
+
+2. **`scripts/run_fcc_part97.py:165-190` 缺少自动查假条款号。** `run_pilot.py` 会检查答案里的 `97.xxx` 条款号在不在原文里，新脚本没有这一步，编造只能靠评委模型自己标。对 Part 97 语料来说这是最关键的一道检查，请补上（最好放进 `common.py` 共用）。
+   **No automatic fake-citation check.** `run_pilot.py` verifies each cited `97.xxx` exists in the source; the new runner relies only on the judge's flag. For a Part 97 corpus that check is essential; add it (ideally shared in `common.py`).
+
+3. **"仅记录"的原因没有存下来。** `gold_overlap_low` 只有在 `recompute_fail` 为真时才会进 `script_reasons`，所以通过的记录里看不到这一条，审计时查不出来。请单独存一个字段。
+   **The "audit only" reason is dropped.** `gold_overlap_low` only reaches `script_reasons` when `recompute_fail` is true, so passing records don't show it. Store it in its own field.
+
+4. **测试 / Tests。** 新脚本 `run_fcc_part97.py` 的 `assemble`、`pick_closed_seeds`、法规题判定都没有测试。请覆盖：法规题对不上原文、假条款号（如 `97.999z`）、`judge_error` 不为空时判 `unsure`。
+   No tests for `assemble`, `pick_closed_seeds`, or the regulation rule in the new runner. Cover: regulation gold mismatch, a fake citation such as `97.999z`, and a non-empty `judge_error` giving `unsure`.
+
+### 建议修改 / Should fix
+
+5. 这是第三份几乎一样的 `assemble`（`run_pilot.py`、`run_round2.py`、`run_fcc_part97.py`），上一轮的第 5 条更急了，请抽成 `common.py` 里的一个函数。
+   This is the third near-copy of `assemble`; Round-1 item 5 from the previous branch is now urgent. Move it into one helper in `common.py`.
+
+6. `run_fcc_part97.py` 有 666 行，建议把汇总和报表（`build_summary`、`update_results` 等）拆到单独的文件。
+   At 666 lines, split summary and reporting (`build_summary`, `update_results`, ...) into their own module.
+
+数据重判可以离线做，不花钱：修完以后用存下的原始返回重算判定。
+Rescoring is offline and free: after the fixes, recompute verdicts from the stored raw judge outputs.
