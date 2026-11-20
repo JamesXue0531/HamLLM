@@ -134,3 +134,48 @@ def test_fabricated_part97_citation_fails():
     out = _assemble({"fabrication": True, "steps": steps})
     assert out["verdicts"]["fabrication"] is True
     assert out["verified"] is False, f"cross_model={out['verdicts']['cross_model']}"
+
+
+# ---- round 2 probes (a6ebdfc) ----
+from run_pilot import assemble_record  # noqa: E402
+
+_STEPS = R2[GOOD_ID]["verdicts"]["judge_steps"]
+
+
+def _gen():
+    rec = R2[GOOD_ID]
+    return SEEDS[rec["seed_id"]], {k: rec.get(k) for k in ("question", "answer", "explanation", "netlist")}
+
+
+@pytest.mark.parametrize("judge", [["pass"], "pass", 42])
+def test_non_dict_judge_compute_not_verified(judge):
+    assert compute_script_verdict(judge)["verified"] is False
+
+
+@pytest.mark.xfail(reason="Low: assemble() crashes on non-dict judge; unreachable today because "
+                          "extract_json_lenient only returns dict / 低：非 dict 会崩，目前走不到",
+                   raises=AttributeError, strict=False)
+@pytest.mark.parametrize("judge", [["pass"], "pass"])
+def test_non_dict_judge_assemble_not_verified(judge):
+    assert _assemble(judge)["verified"] is False
+
+
+def test_pilot_assemble_none_judge_not_verified():
+    seed, gen = _gen()
+    assert assemble_record(seed, "deepseek-v4-pro", gen, None, 0, 0)["verified"] is False
+
+
+def test_pilot_auto_detected_fake_part97_citation_fails():
+    seed, gen = _gen()
+    gen["explanation"] = (gen["explanation"] or "") + " See 47 CFR 97.999z."
+    out = assemble_record(seed, "deepseek-v4-pro", gen, {"steps": _STEPS}, 0, 0)
+    assert out["verdicts"]["fabrication"] is True
+    assert out["verified"] is False
+
+
+def test_unsure_only_steps_not_verified():
+    assert compute_script_verdict({"steps": [{"verdict": "unsure"}]})["verified"] is False
+
+
+def test_numeric_step_verdict_is_unsure():
+    assert compute_script_verdict({"steps": [{"verdict": 1}]})["verified"] is False

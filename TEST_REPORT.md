@@ -65,3 +65,23 @@ Same as code review round 1, item 3. In `test_fabricated_part97_citation_fails`,
 - 结果 / Result: **`pytest -q` 50 passed**（原有 23 + `test_edge_cases.py` 全部通过 / all edge-case tests green）
 - `.venv` 已在 `/workspace/hamllm` 重建，`requirements.txt` 已加入仓库；`.venv/bin/pytest` shebang 指向本目录。The venv was recreated under `/workspace/hamllm` and `requirements.txt` was added; the pytest shebang now points here.
 - 判定修复 / Verdict fix: 无可用逐步结果 → `unsure` 且 `verified=False`；缺 `verdict` 的步骤视为 `unsure`；`fabrication=True` 强制 `fail`。No usable steps → `unsure` and not verified; a missing step verdict is unsure; fabrication forces fail.
+
+---
+
+# 第 2 轮 / Round 2 — `a6ebdfc`（`fix/verdict-from-steps`）
+
+- 运行方式 / How to run: `.venv/bin/python -m pytest -q`（venv 已修好 / venv fixed; offline）
+- 结果 / Result: **通过 / PASS**：57 passed, 2 xfailed, 0 failed
+
+| 项目 / Item | 状态 / Status |
+|---|---|
+| Bug 1：没有逐步结果时判"通过" / no per-step results marked verified | 已修复 / Fixed（None, {}, [], 缺少 verdict / missing verdict, 被截断 / truncated, 非 list / non-list → unsure） |
+| Bug 2：编造标记不再导致失败 / fabrication flag no longer fails | 已修复 / Fixed（评委标记和自动检测到的假 Part 97 条款都判 fail / both the judge flag and an auto-detected fake Part 97 citation now fail） |
+| 原有 23 条 / Existing 23 tests | 全部通过 / All pass |
+| 测试断言没有被改弱 / Test assertions not weakened | 已确认 / Confirmed（只改了导入路径 / only import paths changed） |
+
+第 2 轮新增 9 条 / 9 new tests in round 2: non-dict judge (compute), run_pilot None judge, auto-detected fake `97.999z` citation, unsure-only steps, numeric step verdict. All pass.
+
+## 遗留（低，不阻塞）/ Open (Low, non-blocking)
+- `run_round2.assemble` / `run_pilot.assemble_record` 收到非 dict 的 judge（list、str）时会抛 `AttributeError`。目前走不到这条路径，因为 `extract_json_lenient` 只返回 dict 或抛错。测试里已标成 xfail，以后修。
+- `run_round2.assemble` / `run_pilot.assemble_record` raise `AttributeError` when the judge is not a dict (list or str). The path is unreachable today because `extract_json_lenient` only returns a dict or raises. It is marked xfail in the tests, to fix later.
