@@ -43,3 +43,28 @@ Tests 23/23 pass; no real keys in the tree; .env and logs are gitignored.
 
 修完 1-4 后请重新提交，我做第 2 轮（共 3 轮）。
 Fix 1-4 and resubmit for Round 2 (of 3).
+
+## 第 2 轮 / Round 2 — `081b60c..a6ebdfc`（2026-11-20，America/New_York）
+
+**结论 Verdict：通过 / Approved**
+
+| 项目 Criterion | 分数 Score |
+|---|---|
+| 正确性 Correctness | 9 |
+| 边界与错误处理 Edge cases & error handling | 9 |
+| 安全 Security | 9 |
+| 可读性与命名 Readability & naming | 8 |
+| 测试覆盖 Test coverage | 9 |
+| 性能 Performance | 9 |
+
+第 1 轮的 1-4 条和 6、7 条都已修好。我独立复核：`None`、非字典、`steps` 不是列表、步骤缺 verdict 都判 `unsure`，标了编造判 `fail`，全部 `verified=False`；测试 50/50 通过。
+Items 1-4, 6 and 7 from Round 1 are fixed. Independently checked: `None`, a non-dict, non-list `steps`, and a step missing its verdict all give `unsure`; fabrication gives `fail`; all have `verified=False`. Tests 50/50 pass.
+
+### 不阻塞的建议 / Non-blocking
+
+- 第 5 条（`run_pilot.py` 与 `run_round2.py` 里重复的 `recompute_fail` 逻辑）还在，建议下一个 PR 抽到 `common.py`。
+  Item 5 (duplicated `recompute_fail` logic) remains; move it into `common.py` in a follow-up PR.
+- `scripts/common.py` 的 `ignored` 字典里重复了三次 `isinstance(judge, dict)`，可以先算一次 `j = judge if isinstance(judge, dict) else {}`。
+  `ignored` repeats `isinstance(judge, dict)` three times; compute `j` once.
+- `requirements.txt` 没有锁版本，建议写上版本号，方便复现。
+  Pin versions in `requirements.txt` for reproducibility.
