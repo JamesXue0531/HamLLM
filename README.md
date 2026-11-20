@@ -1,0 +1,42 @@
+# HamLLM
+
+业余无线电专用语言模型的语料试点（CPT → SFT → DPO，基座预定 Qwen3 8B）。本仓库是**私有**试点代码与核验结果，不是训练权重。
+
+A ham-radio-only language-model corpus pilot (CPT → SFT → DPO; planned base Qwen3 8B). This **private** repo holds pilot code and verification results, not trained weights.
+
+## 规则 / Rules
+
+1. **先有正确答案，再写讲解。** 金标准只来自官方题库答案、正式法规，或 Python / ngspice 计算结果。模型不得自行发明问答。
+   **Known-correct answers first.** Gold comes only from an official pool key, enacted regulation, or a Python / ngspice result. The model must not invent Q+A.
+2. **评委只打逐步分，总分由脚本计算。** 模型输出每一步的 pass/fail 与原因，不再写总判（由程序专家在后续 PR 中落地）。
+   **The script computes the final verdict** from per-step pass/fail + reason. The model must not write an overall verdict (程序专家 will implement this in a follow-up PR).
+
+## 第二轮摘要 / Round-2 snapshot
+
+闭卷 `deepseek-flash` 只看答案字段：**70%**（35/50）。最弱的是**中国规章**与**振荡器**。详见 `RESULTS.md` 与 `PLAN.md`。
+
+Closed-book `deepseek-flash`, answer field only: **70%** (35/50). Weakest areas: **China regulations** and **oscillators**. See `RESULTS.md` and `PLAN.md`.
+
+## 本地运行 / Run locally
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install httpx pytest
+cp .env.example .env   # 填入 DEEPSEEK_API_KEY，切勿提交 .env
+# export DEEPSEEK_API_KEY=...   # 或只放环境变量，不要写入仓库
+pytest -q
+```
+
+密钥只从环境变量 `DEEPSEEK_API_KEY` 读取，禁止写入仓库、日志或 JSONL。生成必须在 DeepSeek **非高峰**窗口，并关闭思考模式。官方题库原文在 `data/raw/`（已 gitignore），不要公开发布 CRAC 题干全文。
+
+The API key is read only from `DEEPSEEK_API_KEY`. Never commit it, log it, or write it into JSONL. Generation must be off-peak, with thinking disabled. Official pool PDFs live in `data/raw/` (gitignored); do not republish CRAC item text.
+
+## 布局 / Layout
+
+- `PLAN.md` — 方案与规则 / plan and standing rules
+- `RESULTS.md` — 第一、二轮结果 / Round-1 and Round-2 results
+- `scripts/` — 种子、生成、严格重算 / seeds, generation, strict checks
+- `tests/` — 自动化测试 / automated tests
+- `data/seeds/` — 200 条种子 / 200 seeds
+- `data/verified/` — 核验后的 JSONL（小文件） / verified JSONL (small files)

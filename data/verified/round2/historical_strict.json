@@ -1,0 +1,232 @@
+{
+  "ckt-lc_filter-01-v4-pro": {
+    "steps": [
+      {
+        "text": "10 uH  =>  10 × 10^-6 H",
+        "claimed": 9.999999999999999e-06,
+        "expected": 9.999999999999999e-06,
+        "unit": null,
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "100 pF  =>  100 × 10^-12 F",
+        "claimed": 1e-10,
+        "expected": 1e-10,
+        "unit": null,
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "1/(2π√(10 × 10^-6 × 100 × 10^-12))  =>  1/(2π√(10^-15))",
+        "claimed": 5032921.210448704,
+        "expected": 5032921.210448704,
+        "unit": null,
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "1/(2π√(10^-15))  =>  1/(2π × 10^-7.5)",
+        "claimed": 5032921.210448704,
+        "expected": 5032921.210448704,
+        "unit": null,
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "1/(2π × 10^-7.5)  =>  5.033 × 10^6 Hz",
+        "claimed": 5033000.0,
+        "expected": 5032921.210448704,
+        "unit": null,
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "5.033 × 10^6 Hz  =>  5.033 MHz.",
+        "claimed": 5033000.0,
+        "expected": 5033000.0,
+        "unit": null,
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "claimed frequency 5.033e+06 Hz",
+        "claimed": 5033000.0,
+        "expected": 5032921.210448704,
+        "unit": "Hz",
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "final f0_hz",
+        "claimed": 5033000.0,
+        "expected": 5032921.0,
+        "unit": "Hz",
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "final L_h",
+        "claimed": 9.999999999999999e-06,
+        "expected": 1e-05,
+        "unit": "H",
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "final C_f",
+        "claimed": 1e-10,
+        "expected": 1e-10,
+        "unit": "F",
+        "ok": true,
+        "reason": ""
+      }
+    ],
+    "n_steps": 10,
+    "n_failed": 0,
+    "explanation_error": false,
+    "final_error": false,
+    "failed_reasons": []
+  },
+  "ckt-bias-17-v4-pro": {
+    "steps": [
+      {
+        "text": "about 0.45 V below the base",
+        "claimed": 0.45,
+        "expected": 0.682064,
+        "unit": "V",
+        "ok": false,
+        "reason": "below-base claim 0.45 V vs expected 0.682 V"
+      },
+      {
+        "text": "VBE≈0.7 V",
+        "claimed": 0.7,
+        "expected": 0.682064,
+        "unit": "V",
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "final Vb_v",
+        "claimed": 1.83,
+        "expected": 1.829942,
+        "unit": "V",
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "final Ve_v",
+        "claimed": 1.15,
+        "expected": 1.147878,
+        "unit": "V",
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "final Vc_v",
+        "claimed": 4.32,
+        "expected": 4.317296,
+        "unit": "V",
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "final Ic_a",
+        "claimed": 0.00284,
+        "expected": 0.002841352,
+        "unit": "A",
+        "ok": true,
+        "reason": ""
+      }
+    ],
+    "n_steps": 6,
+    "n_failed": 1,
+    "explanation_error": true,
+    "final_error": false,
+    "failed_reasons": [
+      "below-base claim 0.45 V vs expected 0.682 V"
+    ]
+  },
+  "ckt-lc_filter-01-flash": {
+    "steps": [
+      {
+        "text": "claimed frequency 5.033e+06 Hz",
+        "claimed": 5033000.0,
+        "expected": 5032921.210448704,
+        "unit": "Hz",
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "final f0_hz",
+        "claimed": 5033000.0,
+        "expected": 5032921.0,
+        "unit": "Hz",
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "final L_h",
+        "claimed": 9.999999999999999e-06,
+        "expected": 1e-05,
+        "unit": "H",
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "final C_f",
+        "claimed": 1e-10,
+        "expected": 1e-10,
+        "unit": "F",
+        "ok": true,
+        "reason": ""
+      }
+    ],
+    "n_steps": 4,
+    "n_failed": 0,
+    "explanation_error": false,
+    "final_error": false,
+    "failed_reasons": []
+  },
+  "ckt-bias-17-flash": {
+    "steps": [
+      {
+        "text": "final Vb_v",
+        "claimed": 1.83,
+        "expected": 1.829942,
+        "unit": "V",
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "final Ve_v",
+        "claimed": 1.148,
+        "expected": 1.147878,
+        "unit": "V",
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "final Vc_v",
+        "claimed": 4.317,
+        "expected": 4.317296,
+        "unit": "V",
+        "ok": true,
+        "reason": ""
+      },
+      {
+        "text": "final Ic_a",
+        "claimed": 0.002841,
+        "expected": 0.002841352,
+        "unit": "A",
+        "ok": true,
+        "reason": ""
+      }
+    ],
+    "n_steps": 4,
+    "n_failed": 0,
+    "explanation_error": false,
+    "final_error": false,
+    "failed_reasons": []
+  }
+}

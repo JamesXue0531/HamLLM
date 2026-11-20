@@ -1,0 +1,149 @@
+# HamLLM 试点结果 / Pilot Results
+
+**时间 Time：** API 跑批 2026-11-20 15:07–15:09 America/New_York（UTC 20:07–20:09）；本地核验表于 15:13 America/New_York 重算。
+**Time:** API run 2026-11-20 15:07–15:09 America/New_York (20:07–20:09 UTC); the scoring table was recomputed at 15:13 America/New_York.
+**样本 Samples：** 200 条种子，400 条生成记录（目标 400） / 200 seeds, 400 generation records (target 400)
+**模型 Models：** `deepseek-flash`, `deepseek-v4-pro`（非思考模式 non-thinking；全程非高峰 off-peak）
+**花费 Cost：** 按官方非高峰标价与 token 用量估算 ¥1.920（$0.2685，汇率 7.15）。钱包余额先显示 12.37 元未变，稍后结算为 **10.57 元，实际扣费 ¥1.80**。低于硬顶 ¥8。
+**Cost：** token-based off-peak estimate ¥1.920 ($0.2685 at 7.15 CNY/USD). The wallet still showed ¥12.37 immediately after the run; a later balance read settled at **¥10.57, actual debit ¥1.80**. Under the ¥8 hard cap.
+**硬顶 Hard cap：** ¥8.0. stopped=False 
+
+**核验更正 Scoring correction：** 第一轮本地 ngspice 探针在部分电路上接错（例如在电压源节点上看频响，或把匹配网络的电压当成阻抗），导致电路核验通过率偏低。上表已用同一批模型输出在本地重算，**没有重新调用 API**。
+**Scoring correction:** The first local ngspice pass used the wrong probe on some circuits (for example looking at the voltage-source node, or treating a source voltage as Zin). The table above was recomputed locally from the same model outputs; **no API calls were repeated**.
+
+文件 / Files: `data/verified/all.jsonl`, `data/verified/flash.jsonl`, `data/verified/v4-pro.jsonl`, `data/verified/cost.json`
+
+## 对比表 / Comparison table
+
+正确率 = 生成答案与种子金标准（题库/法规要点或仿真数值）相符的比例。编造率 = 交叉核验或规则引用检查判定存在无依据内容。核验通过率 = Python 与 ngspice 均未失败且交叉核验不是 fail。Python/ngspice seed agree = 做种子时闭环公式与仿真一致的比例（只适用于有对照值的电路种子）。
+
+Accuracy is agreement with the seed gold (pool/regulation facts or simulated numbers). Fabrication is a judge flag or an unsupported rule cite. Verified means Python and ngspice did not fail and the cross-check is not fail. Python/ngspice seed agree is how often the closed-form and ngspice gold matched when the seed was built.
+
+| Split | n | Accuracy 正确率 | Fabrication 编造率 | Verified 核验通过率 | Python pass | ngspice pass | Python/ngspice seed agree | P50 ms | P95 ms | Cost ¥ | ¥ / 1k |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| deepseek-flash / all | 200 | 100.0% | 0.0% | 100.0% | 100.0% (n=90) | 100.0% (n=100) | 100.0% (n=90) | 1551 | 2683 | 0.395 | 1.98 |
+| deepseek-v4-pro / all | 200 | 100.0% | 0.0% | 100.0% | 100.0% (n=90) | 100.0% (n=100) | 100.0% (n=90) | 2467 | 4167 | 1.525 | 7.62 |
+| flash / FCC | 70 | 100.0% | 0.0% | 100.0% | 0.0% (n=0) | 0.0% (n=0) | 0.0% (n=0) | 1283 | 1709 |
+| v4-pro / FCC | 70 | 100.0% | 0.0% | 100.0% | 0.0% (n=0) | 0.0% (n=0) | 0.0% (n=0) | 1950 | 2557 |
+| flash / China | 30 | 100.0% | 0.0% | 100.0% | 0.0% (n=0) | 0.0% (n=0) | 0.0% (n=0) | 1406 | 1850 |
+| v4-pro / China | 30 | 100.0% | 0.0% | 100.0% | 0.0% (n=0) | 0.0% (n=0) | 0.0% (n=0) | 1815 | 2507 |
+| flash / circuit | 100 | 100.0% | 0.0% | 100.0% | 100.0% (n=90) | 100.0% (n=100) | 100.0% (n=90) | 2023 | 2852 |
+| v4-pro / circuit | 100 | 100.0% | 0.0% | 100.0% | 100.0% (n=90) | 100.0% (n=100) | 100.0% (n=90) | 3352 | 4341 |
+
+Token 用量 / token usage:
+- `deepseek-flash`: 401 calls, input 154145, output 53562, ¥0.395 ($0.0553)
+- `deepseek-v4-pro`: 400 calls, input 154334, output 56277, ¥1.525 ($0.2133)
+
+## 建议 / Recommendation
+
+建议：**生成用 `deepseek-flash`，交叉核验用 `deepseek-v4-pro`。** 两家质量接近，因此用更便宜的 flash 生成，用 v4-pro 交叉核验。
+Recommendation: **generate with `deepseek-flash` and cross-check with `deepseek-v4-pro`.** Quality is close, so use cheaper flash to generate and v4-pro to cross-check.
+
+电路与数值仍必须以 Python / ngspice 为准，不能只靠同一厂商交叉核验。
+Numeric and circuit items must still be checked with Python / ngspice; same-vendor cross-check is not enough.
+
+## 典型问题 / Notable issues
+
+本轮 400 条在金标准 / Python / ngspice 下均通过，没有残留的对错失败。交叉核验也全部 pass、编造率 0%，但生成提示里带了金标准，且核验模型与生成模型同属 DeepSeek，这两点都会让结果看起来偏乐观。
+
+All 400 records passed gold / Python / ngspice scoring. The judge also marked every item pass with 0% fabrication, but the gold answer was in the generation prompt and both models are from the same vendor, so these figures are optimistic.
+
+一个讲解笔误（答案数值仍正确）/ one explanation slip (the numeric answer was still correct):
+
+- `ckt-lc_filter-01-v4-pro`：答案写 f0≈5.033 MHz，与 ngspice 金标准一致；讲解里把 √(LC) 的中间步骤写错，但最终结果对。The answer 5.033 MHz matches ngspice gold; an intermediate √(LC) step in the explanation was written incorrectly, but the final value is right.
+
+## 指标说明 / Metric notes
+
+- 生成提示里包含了金标准答案，因此本试点衡量的是改写与数值忠实度，不是闭卷考试水平。高正确率是预期内的。
+- The generation prompt included the gold answer, so this pilot measures rewrite quality and numeric fidelity, not closed-book exam performance. High accuracy is expected.
+- 同一厂商交叉核验可能偏乐观（本轮交叉核验全部 pass、编造率 0% 尤其要谨慎解读），正确率以金标准 / 仿真为准。
+- Same-vendor cross-check may be optimistic (100% judge pass and 0% fabrication should be read cautiously); accuracy is scored against gold / simulation.
+- 本试点未训练模型，也未创建 GitHub 仓库。
+- This pilot did not train a model and did not create a GitHub repository.
+
+## 第二轮 / Round 2
+
+**时间 Time：** API 跑批于 2026-11-20 **15:23–15:30 America/New_York**（20:23–20:30 UTC）。生成模型 `deepseek-flash`，核验模型 `deepseek-v4-pro`，非思考、非高峰，硬顶 ¥4.0。
+**Time:** API run 2026-11-20 **15:23–15:30 America/New_York** (20:23–20:30 UTC). Generator `deepseek-flash`, judge `deepseek-v4-pro`, non-thinking, off-peak, hard cap ¥4.0.
+**样本：** 同一 200 条种子开卷重生成；另取 50 条闭卷（不向生成模型提供金标准，包含 `ckt-lc_filter-01` 与 `ckt-bias-17`）。
+**Samples:** The same 200 seeds were regenerated open-book; 50 seeds were also run closed-book (gold withheld from the generator), including `ckt-lc_filter-01` and `ckt-bias-17`.
+**花费 Cost：** token 估算 ¥2.375（$0.3321，汇率 7.15）。钱包 10.57 → 8.31 元，差额 2.26 元。stopped=False 
+**Cost:** token estimate ¥2.375 ($0.3321 at 7.15 CNY/USD). Wallet 10.57 → 8.31 CNY, debit 2.26. stopped=False 
+
+文件 / Files: `data/verified/round2/open.jsonl`, `data/verified/round2/closed.jsonl`, `data/verified/round2/cost.json`
+
+开卷正确率仍可能偏高，因为提示里给了金标准；闭卷正确率才是 flash 的真实答题水平。逐步验算错误率统计的是讲解中的中间步骤（即使最终答案对也会记错）。
+Open-book accuracy can still be high because gold is in the prompt; closed-book accuracy is flash's real answering skill. The strict explanation-error rate counts intermediate-step mistakes even when the final answer is right.
+
+表中“正确率”按答案+讲解对照金标准（讲解里后来改对的也会算对）。只看 `answer` 字段时，闭卷 50 条为 **70.0%**（FCC 19/20=95.0%，中国 6/10=60.0%，电路 10/20=50.0%）；开卷 200 条为 94.0%。闭卷振荡器有 5 条标题答案写错频率，但正文又重算到接近金标准，因此“答案+讲解”正确率偏高，逐步验算把这些抓住了。
+The table “accuracy” column matches gold against answer+explanation (a later correction in the write-up still counts). Answer-field only, the 50 closed-book seeds are **70.0%** (FCC 19/20=95.0%, China 6/10=60.0%, circuits 10/20=50.0%); open-book 200 seeds are 94.0%. Five closed-book oscillator items put the wrong frequency in `answer` and then recomputed closer to gold in the explanation; the strict checker flags those.
+
+钱包在 API 刚结束时仍显示 9.94 元（与第一轮一样有入账延迟），约 15:36 America/New_York 回读为 8.31 元，实扣 ¥2.26，与 token 估算 ¥2.375 接近。余额可能还会微调。未触顶 ¥4。flash 269 次、v4-pro 265 次调用含截断 JSON 的重试。
+Right after the last API call the wallet still showed ¥9.94 (same settlement lag as Round 1); a reread at about 15:36 America/New_York showed ¥8.31, a debit of ¥2.26, close to the token estimate of ¥2.375. The balance may still move slightly. The ¥4 cap was not hit. Call counts (269 flash, 265 v4-pro) include retries after truncated JSON.
+
+闭卷中国 4 条未命中：`cn-cracB-MC1-0089` 官方金标准为 A（任何情况须用完整呼号），flash 选了 B（友台可用后缀）；3 条规章题把题意漂到设台/年龄条件，未答金标准中的频率与功率限额或中继台平等服务要点。FCC 闭卷选择题仍展示选项、只隐藏正确答案，故 95–100% 反映的是“不见答案的解题”，不是默写。
+Four closed-book China misses: `cn-cracB-MC1-0089` official gold is A (full callsign required in all cases) while flash chose B (suffix allowed with a familiar station); three regulation items drifted to licensing/age and missed the gold power/frequency limits or the equal-access repeater points. Closed-book FCC items still showed the choices and only withheld the key, so 95–100% is “answer-hidden exam solving,” not recall from a blank page.
+
+本轮 flash 对 `ckt-lc_filter-01` 与 `ckt-bias-17` 的开卷/闭卷讲解，严格重算均未报错（与第一轮 flash 一致）。`ckt-bias-17-flash-closed` 的 v4-pro 总判是 fail，但 9 条逐步 verdict 全是 pass，且 `judge_explanation_error=false`（总判与分步不一致，核验通过率因此略偏低）。另有 `ckt-oscillator-09-flash-closed` 同类不一致。
+This round’s flash write-ups of `ckt-lc_filter-01` and `ckt-bias-17` (open and closed) passed the strict checker, as the Round-1 flash write-ups did. For `ckt-bias-17-flash-closed`, v4-pro’s overall verdict is fail even though all 9 step verdicts are pass and `judge_explanation_error` is false (inconsistent JSON; this slightly lowers the verified rate). `ckt-oscillator-09-flash-closed` has the same inconsistency.
+
+逐步验算抓到的实质错误（闭卷振荡器）：标题频率与闭合公式不符（如 12.02 MHz vs 19.19 MHz、4.79 MHz vs 15.14 MHz、2.60 MHz vs 8.09 MHz、1.435 MHz vs 3.515 MHz）；`ckt-oscillator-13` 把 5.712e6 Hz 写成 571.2 kHz（错了 1000 倍）。
+Real step errors caught (closed-book oscillators): the headline frequency disagrees with the closed-form value (e.g. 12.02 MHz vs 19.19 MHz, 4.79 vs 15.14, 2.60 vs 8.09, 1.435 vs 3.515); `ckt-oscillator-13` wrote 5.712e6 Hz as 571.2 kHz (off by 1000×).
+
+| Split | n | Accuracy 正确率 | Strict expl. error 逐步验算错误率 | Judge expl. error 评委逐步错误率 | Verified 核验通过率 | Fabrication 编造率 | P50 ms | P95 ms | Cost ¥ | ¥ / 1k |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| open-book / all | 200 | 100.0% | 0.0% (0) | 1.0% | 97.0% | 0.0% | 2145 | 3227 | 2.375 | 9.50 |
+| open-book / FCC | 70 | 100.0% | 0.0% (0) | 0.0% | 100.0% | 0.0% | 1640 | 2433 |
+| open-book / China | 30 | 100.0% | 0.0% (0) | 6.7% | 93.3% | 0.0% | 1910 | 2908 |
+| open-book / circuit | 100 | 100.0% | 0.0% (0) | 0.0% | 96.0% | 0.0% | 2521 | 3649 |
+| closed-book / all | 50 | 92.0% | 10.0% (5) | 18.0% | 62.0% | 0.0% | 2112 | 5288 |
+| closed-book / FCC | 20 | 100.0% | 0.0% (0) | 5.0% | 95.0% | 0.0% | 1584 | 3031 |
+| closed-book / China | 10 | 60.0% | 0.0% (0) | 10.0% | 50.0% | 0.0% | 1946 | 2330 |
+| closed-book / circuit | 20 | 100.0% | 25.0% (5) | 35.0% | 35.0% | 0.0% | 2857 | 8352 |
+
+Token 用量 / token usage:
+- `deepseek-flash`: 269 calls, in 75227, out 103145, ¥0.523
+- `deepseek-v4-pro`: 265 calls, in 151260, out 80364, ¥1.851
+
+### 已知问题是否被抓住 / Did the strict checker catch the known cases?
+
+对第一轮保存的讲解做本地严格重算（不再调用 API）/ Local recomputation of the saved Round-1 explanations (no new API calls):
+
+- `ckt-lc_filter-01-v4-pro`（第一轮已知“笔误”）：严格重算 **未判错**。 逐步验算表明 10^-7.5 = √(10^-15) ≈ 3.162e-8，再用 1/(2π×该值) 得到 5.033 MHz，算术正确；上一轮的“笔误”是评委误报。
+- `ckt-bias-17-v4-pro`（“发射极比基极低约 0.45 V”）：严格重算 **抓住了**。 失败步骤：below-base claim 0.45 V vs expected 0.682 V
+
+- `ckt-lc_filter-01-v4-pro` (the previously reported explanation slip): the strict checker **did not flag an error**. Recomputation shows 10^-7.5 = √(10^-15) ≈ 3.162e-8, and 1/(2π×that) is 5.033 MHz, so the arithmetic is correct; the earlier “typo” was a false alarm from the loose judge. 
+- `ckt-bias-17-v4-pro` (“about 0.45 V below the base”): the strict checker **caught it**. Failed steps: below-base claim 0.45 V vs expected 0.682 V
+
+
+### 本轮抓住的逐步错误 / Step errors caught this round
+
+以下只摘录，不完整转载官方题库。 / Short excerpts only; official pool text is not republished in full.
+
+- `ckt-oscillator-03-flash-closed` (closed, circuit): gold_match=True strict_expl_err=True judge=fail judge_expl_err=True
+  - A: f0 ≈ 12.02 MHz
+  - strict: frequency 1.202e+07 vs closed-form 1.91948e+07
+- `ckt-oscillator-04-flash-closed` (closed, circuit): gold_match=True strict_expl_err=True judge=fail judge_expl_err=True
+  - A: f0 ≈ 4.79 MHz
+  - strict: frequency 4.79e+06 vs closed-form 1.51439e+07
+- `ckt-oscillator-09-flash-closed` (closed, circuit): gold_match=True strict_expl_err=True judge=fail judge_expl_err=False
+  - A: f0 ≈ 2.60 MHz
+  - strict: frequency 2.6e+06 vs closed-form 8.08752e+06
+- `ckt-oscillator-13-flash-closed` (closed, circuit): gold_match=True strict_expl_err=True judge=fail judge_expl_err=False
+  - A: f0 ≈ 571.2 kHz
+  - strict: step values differ: 5.712e+06 vs 571200; frequency 571200 vs closed-form 5.54106e+06
+- `ckt-oscillator-14-flash-closed` (closed, circuit): gold_match=True strict_expl_err=True judge=fail judge_expl_err=True
+  - A: f0 ≈ 1.435 MHz
+  - strict: step values differ: 3.51515e+06 vs 1; step values differ: 1 vs 10; frequency 1.435e+06 vs closed-form 3.51514e+06
+- `cn-cracB-MC1-0089-flash-closed` (closed, china): gold_match=False strict_expl_err=False judge=pass judge_expl_err=False
+  - A: B
+  - strict: (none)
+- `cn-miit67-miit67-class-a-flash-closed` (closed, china): gold_match=False strict_expl_err=False judge=pass judge_expl_err=False
+  - A: 申请设置、使用A类业余无线电台，应当年满18周岁，并通过A类业余无线电台操作技术能力验证。
+  - strict: (none)
+- `cn-miit67-miit67-class-c-flash-closed` (closed, china): gold_match=False strict_expl_err=False judge=fail judge_expl_err=True
+  - A: 业余无线电台操作证书分为A类、B类和C类三类。C类操作证书适用于在全部业余频段上操作业余无线电台（包括使用所有允许的发射功率和操作模式）。
+  - strict: (none)
+- `cn-miit67-miit67-repeater-flash-closed` (closed, china): gold_match=False strict_expl_err=False judge=pass judge_expl_err=False
+  - A: 业余中继台属于业余无线电台的一种，其设置须经无线电管理机构批准并取得电台执照；使用者须持有相应操作技术能力证明（操作证书）；中继台应按规定标明呼号、发射功率、频率等参数，不得用于非业余业务或牟利，并应遵守频率使用和干扰保护的相关规定。
+  - strict: (none)
