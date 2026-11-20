@@ -192,8 +192,8 @@ Source URLs are recorded in the manifest (NCVEC pool pages and eCFR Title 47 as 
 | technician | 409 | 402 | 0 | 7 |
 | general | 423 | 414 | 0 | 9 |
 | extra | 599 | 589 | 0 | 10 |
-| part97 | 90 | 84 | 0 | 6 |
-| **合计 Total** | **1521** | **1489** | **0** | **32** |
+| part97 | 90 | 81 | 0 | 9 |
+| **合计 Total** | **1521** | **1486** | **0** | **35** |
 
 **闭卷抽检（金标准对生成模型隐藏）Closed-book holdout (gold withheld):**
 
@@ -202,15 +202,19 @@ Source URLs are recorded in the manifest (NCVEC pool pages and eCFR Title 47 as 
 | technician | 15 | 15 | 0 | 0 |
 | general | 15 | 14 | 0 | 1 |
 | extra | 30 | 26 | 0 | 4 |
-| part97 | 20 | 15 | 0 | 5 |
-| **合计 Total** | **80** | **70** | **0** | **10** |
+| part97 | 20 | 5 | 0 | 15 |
+| **合计 Total** | **80** | **60** | **0** | **20** |
 
-**错误类型 Error types：**
-- 开卷 32 条失败（可并存）：本地重算/严格数值检查 24，金标准匹配失败 3，评委逐步 fail 5。Closed-book 10 fails: gold_match 1, strict recompute 2, judge step fail 7, fabrication 2 (both closed Part 97).
+**错误类型 Error types（离线重判后 After offline rescore）：**
+- 开卷 35 条失败（可并存）。闭卷 20 条失败。Open 35 fails; closed 20 fails.
 - `verdict:fabrication`: 2（均在闭卷 Part 97）
-- `verdict:gold_match_failed`: 4
-- `verdict:strict_explanation_error`: 26（部分可能是法规文本中的频段数字被 `strict_check` 误连）
-- 生成 JSON 失败 0；评委空/错误 0；`unsure` 0（每条都有可用逐步结果）。No generate JSON errors, no empty/failed judges, no unsure records.
+- `verdict:gold_match_failed`: 20
+- `verdict:strict_explanation_error`: 26（部分可能是法规文本中的频段数字被 `strict_check` 误连；本次重判**未**改 `strict_check`）
+- 生成 JSON 失败 0；评委空/错误 0；`unsure` 0。No generate JSON errors, no empty/failed judges, no unsure records.
+
+**金标准规则恢复 / Gold-match rule restored（离线，未再调 API / offline, no new API calls）：**
+`run_fcc_part97.assemble` 曾把法规题与官方正文不符只记日志、不判失败；James 未批准该例外。已恢复：金标准/官方正文不匹配必须 `fail` 且 `verified=False`。按此规则离线重判后，**因该恢复而改变的记录 13 条**（开卷 Part 97：3；闭卷 Part 97：10），全部由 `pass`/`verified` 改为 `fail`。与 `strict_check` 数字误伤修复分开统计：本次**未改** `strict_check`，因此 “other / strict_check” 变化为 **0**。清单见 `data/verified/fcc_part97/verdict_rescore_gold_match.json`。
+A regulation exception that only logged official-text mismatches has been removed. Offline rescore changed **13** records due to this restore (open Part 97: 3; closed Part 97: 10). The strict_check numeric-false-positive fix is counted separately and was **not** applied in this rescore (0 other changes).
 
 **账单说明 Billing note：** token 估算按缓存未命中非高峰标价（flash ¥1.7007 + v4-pro ¥6.6711 = ¥8.3718）。实际输入中约 359,552 / 1,112,344 tokens 为缓存命中，故钱包扣款更低（跑后即查 ¥4.88）。若稍后结算变动，以钱包为准。The token estimate assumes cache-miss off-peak rates; about 32% of input tokens were cache hits, so the wallet debit is lower. If the balance later settles, trust the wallet.
 

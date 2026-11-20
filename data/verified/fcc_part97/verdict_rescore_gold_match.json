@@ -1,0 +1,238 @@
+{
+  "reason": "restore gold_match fail for regulation official-text mismatch",
+  "strict_check_changed": false,
+  "paths": {
+    "open.jsonl": 1521,
+    "closed.jsonl": 80
+  },
+  "changed": [
+    {
+      "id": "fcc-part97-97.301-c-d-flash-open",
+      "seed_id": "fcc-part97-97.301-c-d",
+      "mode": "open",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "due_to_gold_match_restore": true,
+      "old_reasons": [],
+      "new_reasons": [
+        "gold_match failed"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.301-e-flash-open",
+      "seed_id": "fcc-part97-97.301-e",
+      "mode": "open",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "due_to_gold_match_restore": true,
+      "old_reasons": [],
+      "new_reasons": [
+        "gold_match failed"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.305-i-v-flash-open",
+      "seed_id": "fcc-part97-97.305-i-v",
+      "mode": "open",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "due_to_gold_match_restore": true,
+      "old_reasons": [],
+      "new_reasons": [
+        "gold_match failed"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.21-i-c-flash-closed",
+      "seed_id": "fcc-part97-97.21-i-c",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "due_to_gold_match_restore": true,
+      "old_reasons": [],
+      "new_reasons": [
+        "gold_match failed"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.119-f-g-flash-closed",
+      "seed_id": "fcc-part97-97.119-f-g",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "due_to_gold_match_restore": true,
+      "old_reasons": [],
+      "new_reasons": [
+        "gold_match failed"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.213-flash-closed",
+      "seed_id": "fcc-part97-97.213",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "due_to_gold_match_restore": true,
+      "old_reasons": [],
+      "new_reasons": [
+        "gold_match failed"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.407-d-flash-closed",
+      "seed_id": "fcc-part97-97.407-d",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "due_to_gold_match_restore": true,
+      "old_reasons": [],
+      "new_reasons": [
+        "gold_match failed"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.109-flash-closed",
+      "seed_id": "fcc-part97-97.109",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "due_to_gold_match_restore": true,
+      "old_reasons": [],
+      "new_reasons": [
+        "gold_match failed"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.311-flash-closed",
+      "seed_id": "fcc-part97-97.311",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "due_to_gold_match_restore": true,
+      "old_reasons": [],
+      "new_reasons": [
+        "gold_match failed"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.401-flash-closed",
+      "seed_id": "fcc-part97-97.401",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "due_to_gold_match_restore": true,
+      "old_reasons": [],
+      "new_reasons": [
+        "gold_match failed"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.513-flash-closed",
+      "seed_id": "fcc-part97-97.513",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "due_to_gold_match_restore": true,
+      "old_reasons": [],
+      "new_reasons": [
+        "gold_match failed"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.303-a-e-flash-closed",
+      "seed_id": "fcc-part97-97.303-a-e",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "due_to_gold_match_restore": true,
+      "old_reasons": [],
+      "new_reasons": [
+        "gold_match failed"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.305-a-v-flash-closed",
+      "seed_id": "fcc-part97-97.305-a-v",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "due_to_gold_match_restore": true,
+      "old_reasons": [],
+      "new_reasons": [
+        "gold_match failed"
+      ]
+    }
+  ],
+  "n_changed": 13,
+  "n_changed_due_to_gold_match": 13,
+  "n_changed_due_to_other": 0,
+  "by_mode_pool": {
+    "open:part97": 3,
+    "closed:part97": 10
+  }
+}

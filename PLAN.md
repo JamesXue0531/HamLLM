@@ -239,7 +239,7 @@ Round 2 regenerated the same 200 seeds with `deepseek-flash`, judged step-by-ste
 **目标 Goal：** 把全部现行 NCVEC 题库条目，加上一组 Part 97 法规讲解种子，做成遵守规则 (a)(b) 的教学语料：只从官方答案/法规正文生成讲解，评委只打逐步分，脚本给出总分，Python 重算数值题。不训练、不调用 API，直到 James 另批预算与窗口。
 **Goal:** Turn every current NCVEC pool item, plus a set of Part 97 teaching seeds, into a corpus under rules (a) and (b): explanations only from official keys / regulation text, step-only judging, script-computed verdicts, and Python recomputation for numeric items. No training and no API calls until James approves a budget and window.
 
-**状态 Status（2026-11-20 16:58 America/New_York）：已完成 / completed** on branch `data/fcc-part97`（off `fix/verdict-from-steps` @ 83d1412）。现行有效题 1,431（Technician 409 + General 423 + Extra 599；文件中另有 13 道已删除题未入种子）+ Part 97 eCFR（截至 2026-11-18）90 条种子，共 1,521 开卷 + 80 闭卷。token 估算 ¥8.3718，钱包 58.31→53.43（Δ¥4.88）。硬顶 ¥25 未触发。产物见 `data/verified/fcc_part97/` 与 RESULTS.md。
+**状态 Status（2026-11-20 16:58 America/New_York）：已完成 / completed** on branch `data/fcc-part97`（off `fix/verdict-from-steps` @ 83d1412）。现行有效题 1,431（Technician 409 + General 423 + Extra 599；文件中另有 13 道已删除题未入种子）+ Part 97 eCFR（截至 2026-11-18）90 条种子，共 1,521 开卷 + 80 闭卷。token 估算 ¥8.3718，钱包 58.31→53.43（Δ¥4.88）。硬顶 ¥25 未触发。随后离线恢复法规题金标准匹配失败规则，13 条记录由通过改为失败（与 strict_check 修复分开计，本次未改 strict_check）。产物见 `data/verified/fcc_part97/` 与 RESULTS.md。
 
 **规模 Size（来自 box 上官方文本的唯一题号，2026-11-20）：**
 **Size (unique official item IDs on the box, 2026-11-20):**

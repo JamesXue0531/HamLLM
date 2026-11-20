@@ -178,13 +178,11 @@ def assemble(seed: dict, gen: dict, judge: dict | None, mode: str,
         or bool(strict.get("final_error"))
         or py == "fail"
     )
-    if seed.get("type") != "regulation" and not agrees:
-        # Exam gold is an official key; a mismatch is a script fail.
+    # Official gold / official rule text is authoritative for every seed type.
+    # A mismatch must fail the record (James did not approve a regulation exception).
+    if not agrees:
         recompute_fail = True
         reasons.append("gold_match failed")
-    elif seed.get("type") == "regulation" and not agrees:
-        # Teaching paraphrase of a long rule should not alone force fail.
-        reasons.append("gold_overlap_low (audit only, not a script fail)")
     reasons.extend(strict.get("failed_reasons") or [])
     if py == "fail":
         reasons.extend(list(py_notes or []) + ["python numeric fail"])
@@ -657,6 +655,91 @@ Source URLs are recorded in the manifest (NCVEC pool pages and eCFR Title 47 as 
     if reports.exists() or RESULTS_PATH.exists():
         if reports.exists() or True:
             reports.write_text(RESULTS_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+
+
+
+def rescore_existing(paths=None) -> tuple[dict, list, list]:
+    """Re-assemble saved generation+judge records offline. No API calls."""
+    seeds = {s["id"]: s for s in load_jsonl(SEEDS_PATH)}
+    paths = list(paths or [OPEN_PATH, CLOSED_PATH])
+    report = {
+        "reason": "restore gold_match fail for regulation official-text mismatch",
+        "strict_check_changed": False,
+        "paths": {},
+        "changed": [],
+        "n_changed": 0,
+        "n_changed_due_to_gold_match": 0,
+        "n_changed_due_to_other": 0,
+        "by_mode_pool": {},
+    }
+    all_new = {"open": [], "closed": []}
+    for path in paths:
+        recs = load_jsonl(path)
+        new_rows = []
+        for rec in recs:
+            seed = seeds[rec["seed_id"]]
+            gen = {k: rec.get(k) for k in ("question", "answer", "explanation", "netlist")}
+            v = rec.get("verdicts") or {}
+            judge = {
+                "fabrication": v.get("fabrication", False),
+                "steps": v.get("judge_steps") or [],
+                "notes": v.get("notes") or "",
+                "final_correct": v.get("judge_final_correct"),
+                "explanation_error": v.get("judge_explanation_error"),
+            }
+            new = assemble(
+                seed,
+                gen,
+                judge,
+                rec.get("mode") or "open",
+                rec.get("latency_ms_generate") or 0,
+                rec.get("latency_ms_judge") or 0,
+                rec.get("judge_error"),
+            )
+            old_v = rec.get("verdicts") or {}
+            new_v = new.get("verdicts") or {}
+            changed = (
+                bool(rec.get("verified")) != bool(new.get("verified"))
+                or (old_v.get("cross_model") != new_v.get("cross_model"))
+            )
+            if changed:
+                due_to_gold = (
+                    not bool(new_v.get("gold_match"))
+                    and any("gold_match failed" in str(r) for r in (new_v.get("script_reasons") or []))
+                    and old_v.get("cross_model") != "fail"
+                    and bool(rec.get("verified"))
+                    and not bool(new.get("verified"))
+                )
+                item = {
+                    "id": rec.get("id"),
+                    "seed_id": rec.get("seed_id"),
+                    "mode": rec.get("mode"),
+                    "pool": rec.get("pool") or pool_of(seed),
+                    "type": rec.get("type"),
+                    "old_verified": bool(rec.get("verified")),
+                    "new_verified": bool(new.get("verified")),
+                    "old_verdict": old_v.get("cross_model"),
+                    "new_verdict": new_v.get("cross_model"),
+                    "gold_match": new_v.get("gold_match"),
+                    "due_to_gold_match_restore": due_to_gold,
+                    "old_reasons": old_v.get("script_reasons") or [],
+                    "new_reasons": new_v.get("script_reasons") or [],
+                }
+                report["changed"].append(item)
+                if due_to_gold:
+                    report["n_changed_due_to_gold_match"] += 1
+                    key = f"{item['mode']}:{item['pool']}"
+                    report["by_mode_pool"][key] = report["by_mode_pool"].get(key, 0) + 1
+                else:
+                    report["n_changed_due_to_other"] += 1
+            new_rows.append(new)
+        write_jsonl(path, new_rows)
+        mode = "closed" if "closed" in path.name else "open"
+        all_new[mode] = new_rows
+        report["paths"][path.name] = len(new_rows)
+    report["n_changed"] = len(report["changed"])
+    return report, all_new["open"], all_new["closed"]
+
 
 
 if __name__ == "__main__":

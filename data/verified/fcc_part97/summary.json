@@ -1,5 +1,5 @@
 {
-  "time_utc": "2026-11-20T21:58:12.855150+00:00",
+  "time_utc": "2026-11-20T22:02:22.228495+00:00",
   "branch_intent": "data/fcc-part97",
   "n_seeds": 1521,
   "n_closed": 80,
@@ -30,9 +30,9 @@
     },
     "part97": {
       "attempted": 90,
-      "verified": 84,
+      "verified": 81,
       "unsure": 0,
-      "fail": 6
+      "fail": 9
     }
   },
   "closed_by_pool": {
@@ -44,9 +44,9 @@
     },
     "part97": {
       "attempted": 20,
-      "verified": 15,
+      "verified": 5,
       "unsure": 0,
-      "fail": 5
+      "fail": 15
     },
     "general": {
       "attempted": 15,
@@ -69,7 +69,7 @@
   },
   "error_types": {
     "verdict:strict_explanation_error": 26,
-    "verdict:gold_match_failed": 4,
+    "verdict:gold_match_failed": 20,
     "verdict:fabrication": 2
   },
   "cost": {
@@ -112,5 +112,16 @@
     "summary": "/workspace/hamllm/data/verified/fcc_part97/summary.json",
     "cost": "/workspace/hamllm/data/verified/fcc_part97/cost.json",
     "log": "/workspace/hamllm/logs/fcc_part97.log"
+  },
+  "gold_match_rescore": {
+    "n_changed": 13,
+    "n_changed_due_to_gold_match": 13,
+    "n_changed_due_to_other": 0,
+    "by_mode_pool": {
+      "open:part97": 3,
+      "closed:part97": 10
+    },
+    "strict_check_changed": false,
+    "report_path": "/workspace/hamllm/data/verified/fcc_part97/verdict_rescore_gold_match.json"
   }
 }
