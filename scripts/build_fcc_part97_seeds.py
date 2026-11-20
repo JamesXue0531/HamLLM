@@ -97,17 +97,21 @@ def _inline(s: str) -> str:
 
 
 def _table_to_text(table_xml: str) -> str:
+    """Render a table, preserving empty cells (e.g. no Region 1 allocation) as '—'."""
     rows = []
+    # Do not let [^>]* swallow the '/' in a self-closing <TD .../>.
+    cell_re = re.compile(
+        r"<T[HD]\b(?:[^>/]|/(?!>))*/>|<T[HD]\b[^>]*>(.*?)</T[HD]>",
+        flags=re.S | re.I,
+    )
     for tr in re.findall(r"<TR[^>]*>(.*?)</TR>", table_xml, flags=re.S | re.I):
-        cells = re.findall(r"<T[HD][^>]*>(.*?)</T[HD]>", tr, flags=re.S | re.I)
-        cells += re.findall(r"<TD[^>]*/>", tr, flags=re.I) and []  # self-closing already empty
-        # include empty self-closing TDs in document order
         cells = []
-        for m in re.finditer(r"<T([HD])([^>]*)(?:/>|>(.*?)</T[HD]>)", tr, flags=re.S | re.I):
-            if m.group(3) is None:
-                cells.append("")
+        for m in cell_re.finditer(tr):
+            raw = m.group(1)
+            if raw is None:
+                cells.append("—")
             else:
-                cells.append(_inline(m.group(3)))
+                cells.append(_inline(raw) or "—")
         if cells:
             rows.append(" | ".join(cells))
     return "\n".join(rows)

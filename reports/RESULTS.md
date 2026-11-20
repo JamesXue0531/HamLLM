@@ -244,3 +244,40 @@ All three assemblers now call `common.score_record`. The unedited parity test (1
 
 **产物 Paths：** `data/verified/fcc_part97/open.jsonl`、`closed.jsonl`、`summary.json`、`cost.json`；原始评委应答（含失败/空正文，不入库）`raw_judges.jsonl`；种子与出处 `data/seeds/fcc_part97.jsonl`、`data/seeds/fcc_part97_manifest.json`。
 
+**离线重判 4 — 关键事实证据 + 收紧矛盾检查 / Offline rescore 4 — key-fact evidence + tighter contradictions（2026-11-20，America/New_York，本提交 / this commit）：**
+James 于 2026-11-20 6:00 PM America/New_York 批准第 4 轮（终修）。评审 r3（`c0810a5`，针对 `83979d3`）未通过：`wording_only` 过宽（评委步骤全过且正则未命中即视为通过，没有与官方正文一致的正面证据）。上一轮 12 条 fail→pass 中，至少 6 条是真实矛盾。
+James approved round 4 (final fix) at 2026-11-20 6:00 PM America/New_York. Review r3 at `c0810a5` had FAILED: wording-only was too loose. At least 6 of the 12 fail→pass flips were real contradictions.
+
+本轮规则（`REGULATION_GOLD_POLICY` + `KEY_FACT_COVERAGE_THRESHOLD = 0.45`）：仅措辞不同且要通过，必须有正面证据——答案/解释覆盖官方金标准至少 45% 的关键事实（数字与区分性用语）；否则金标准方面为 `unsure`，记录不得标为通过。真实矛盾仍判失败：may↔must/shall、允许↔禁止、官方正文没有的「仅 / 全部」全称判断、答成另一条款、写成英文单词的数字（sixteen），以及数字/频率必须绑到官方同一行/区/执照类别，而不是「数字在正文某处出现即可」。`tests/test_assemble_parity.py` 未改且保持全绿。另修复官方表格空单元格被丢掉的问题（General 75 m ITU Region 1 应为空，Region 2 为 3.800-4.000 MHz）。离线用已保存的 raw judges 重判，未再调用 API。
+A wording-only pass now requires official key-fact coverage ≥ 0.45; otherwise gold is unsure (not verified). Contradictions fail as listed. Numeric ranges are bound to the same class/band/region row. Parity tests are unchanged and green. Empty official table cells are preserved as —. Offline only; no API.
+
+上一轮 12 条 wording_only 翻转的新判定 / New verdicts for the 12 prior wording_only flips:
+
+| 记录 Record | 原判定 Old | 新判定 New | 原因 Reason |
+| --- | --- | --- | --- |
+| 开卷 open `97.301-c-d` | pass / wording_only | **fail** / contradiction | General 75 m：Region 1 官方为空却写了 3.800-4.000；Region 2 官方 3.800-4.000，答案写成 3.800-3.900（并把区搞反） |
+| 开卷 open `97.301-e` | pass / wording_only | **pass** / wording_only | 关键事实覆盖 0.711 ≥ 0.45，未发现与表格矛盾 |
+| 开卷 open `97.305-i-v` | pass / wording_only | **pass** / wording_only | 70/33/23 cm 发射种类复述正确，覆盖 0.613 ≥ 0.45 |
+| 闭卷 closed `97.21-i-c` | pass / wording_only | **unsure** | 一般性综述，关键事实覆盖 0.304 < 0.45，无把握确认为仅措辞不同 |
+| 闭卷 closed `97.119-f-g` | pass / wording_only | **fail** / contradiction | 答成 97.119(a) 的 10 分钟呼号识别，而本题是 (f)(g) 的 KT/AG/AE 指示符 |
+| 闭卷 closed `97.213` | pass / wording_only | **fail** / contradiction | 未触及官方 50 km、故障 3 分钟等要点，内容不像本款 |
+| 闭卷 closed `97.407-d` | pass / wording_only | **fail** / contradiction | 说 RACES 只能在宣布紧急状态时操作；官方 (d)(4) 允许演练，每周最多 1 小时 |
+| 闭卷 closed `97.109` | pass / wording_only | **unsure** | 同款综述，覆盖 0.231 < 0.45，不作通过 |
+| 闭卷 closed `97.311` | pass / wording_only | **fail** / contradiction | 捏造「仅限 FH / DS 扩频」 |
+| 闭卷 closed `97.401` | pass / wording_only | **fail** / contradiction | 答成 97.403（生命安全通信 / 任何手段），不是 97.401 的阿拉斯加 5.1675 MHz / 150 W PEP / 92.6 km |
+| 闭卷 closed `97.513` | pass / wording_only | **fail** / contradiction | 官方是 session manager **may** be selected，且须由协调该场次的同一 VEC 认证；答案写成 must，且认证主体不对 |
+| 闭卷 closed `97.303-a-e` | pass / wording_only | **fail** / contradiction | 说所有频段都必须接受干扰；官方义务只约束次要业务对主要业务 |
+
+**因此改变 10 条**（8 条 `pass`→`fail`，2 条 `pass`→`unsure`）。其余 2 条（开卷 `97.301-e`、`97.305-i-v`）仍为 wording_only 通过。Technician / General / Extra 开闭卷均 0 变化。清单：`data/verified/fcc_part97/verdict_rescore_round4_key_facts.json`。未再调用 API。
+**10 records** changed (8 pass→fail, 2 pass→unsure). Two open wording-only records stay verified. Exam pools unchanged. Report path above. No API calls.
+
+开卷合计 Before → After：1521 / **1504** / 0 / **17** → 1521 / **1503** / 0 / **18**（Part 97：90 / 90 / 0 / 0 → 90 / **89** / 0 / **1**）。闭卷合计：80 / **69** / 0 / **11** → 80 / **60** / **2** / **18**（Part 97：20 / 14 / 0 / 6 → 20 / **5** / **2** / **13**）。
+
+**第 4 轮后错误类型 Error types after rescore 4：**
+- 开卷 18 条失败；闭卷 18 条失败、2 条不确定。Open 18 fails; closed 18 fails and 2 unsure.
+- `gold_policy:wording_only`: 2（开卷 `97.301-e`、`97.305-i-v`，有关键事实证据）
+- `gold_policy:unsure`: 2（闭卷 `97.21-i-c`、`97.109`，记录级 unsure）
+- `gold_policy:contradiction` / `verdict:official_text_contradicted`: 13
+- `verdict:fabrication`: 3；`verdict:gold_match_failed`: 4；`verdict:strict_explanation_error`: 11（与第 3 轮相同，非法规考试题）
+- 生成 JSON 失败 0；评委空/错误 0。No generate JSON errors, no empty/failed judges.
+

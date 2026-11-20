@@ -218,3 +218,31 @@ The round-2 item is fixed: all three scripts call `common.score_record`, parity 
 
 按流程，三轮已经用完，是否接受这一版、是否再开一轮，由 James 决定。
 Per process, three rounds are used; James decides whether to accept this version or allow another round.
+
+## 第 4 轮（终修，James 批准）/ Round 4 (final fix, approved by James) — `6fa3fbc` 起（2026-11-20 6:00 PM America/New_York）
+
+第 3 轮评审（`c0810a5`，范围 `8407884..83979d3`）**未通过**，已上报 James。本轮分数与结论保持原样，不改写。James 于 2026-11-20 6:00 PM America/New_York 批准第 4 轮终修。离线，无 API。
+Review r3 at `c0810a5` **FAILED** and was escalated. Those scores are left unchanged. James approved this final fix at 2026-11-20 6:00 PM America/New_York. Offline; no API.
+
+### 针对 r3 阻塞项的修复 / Fixes for r3 blocking items
+
+1. **`wording_only` 需要正面证据。** 仅评委步骤全过且正则未命中，不再视为通过。须满足 `official_key_fact_coverage >= KEY_FACT_COVERAGE_THRESHOLD`（0.45，已写入 `REGULATION_GOLD_POLICY`）；否则金标准方面为 `unsure`，记录不得标为通过。
+   Wording-only now requires documented key-fact overlap with the official text; otherwise gold is unsure (not verified).
+
+2. **单词数字与矛盾种类。** `_WORD_NUM` 扩展到 eleven–nineteen、twenty–ninety 及复合，并在矛盾检查前做最长优先替换，故 “sixteen” vs 18 会失败。新增 may↔must/shall、官方没有的 only/all 全称判断、答成另一条款，以及数字/频率按同一执照类别/频段/ITU 区域绑定（不再「数字在正文某处出现即可」）。
+   Spelled-out numbers, may vs must, only/all claims, different-section answers, and context-bound frequency/row checks are in `regulation_contradictions`.
+
+3. **回归测试。** `tests/test_fcc_gold_match.py` 增加 6 条真实记录（`97.513`、`97.401`、`97.303-a-e`、`97.311`、`97.407-d`、开卷 `97.301-c-d`），每条必须 fail 或至少不得 verified；并覆盖有证据的 wording-only 通过、证据不足则为 unsure、may vs must、按区绑定的频率、only-claim、演练授权、以及原有的 18 vs sixteen、允许/禁止、`97.999z`。`tests/test_assemble_parity.py` 未改且 16 例全绿。
+   Regressions added for the six real records plus earlier cases. Parity file unchanged and green.
+
+另修官方表格空单元格：`_table_to_text` 不再丢掉 `<TD .../>`，General 75 m Region 1 现为 —，Region 2 为 3.800-4.000 MHz。
+Empty official table cells are now preserved as —.
+
+### 离线重判结果 / Offline rescore (no r3 score rewrite)
+
+上一轮 12 条 wording_only 翻转：8 条改为 fail，2 条改为 unsure（`97.21-i-c`、`97.109`），2 条仍通过（开卷 `97.301-e`、`97.305-i-v`，关键事实覆盖分别为 0.711 与 0.613）。开卷 1521 / 1504 / 0 / 17 → 1521 / 1503 / 0 / 18（Part 97 90/90/0/0 → 89/0/1）。闭卷 80 / 69 / 0 / 11 → 80 / 60 / 2 / 18（Part 97 20/14/0/6 → 5/2/13）。考试题库（Technician / General / Extra）无变化。清单：`data/verified/fcc_part97/verdict_rescore_round4_key_facts.json`。
+Of the 12 prior flips: 8 fail, 2 unsure, 2 still wording-only pass. Exam pools unchanged.
+
+已知限制（r3 不阻塞项仍在）：仅换主体（FCC vs VEC）而 may/must 与关键事实均未触发时，仍可能漏检。
+Known limitation (r3 non-blocking, still present): FCC vs VEC entity swaps may be missed unless may/must or key-fact checks already fire.
+

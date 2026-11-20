@@ -30,9 +30,9 @@
     },
     "part97": {
       "attempted": 90,
-      "verified": 90,
+      "verified": 89,
       "unsure": 0,
-      "fail": 0
+      "fail": 1
     }
   },
   "closed_by_pool": {
@@ -44,9 +44,9 @@
     },
     "part97": {
       "attempted": 20,
-      "verified": 14,
-      "unsure": 0,
-      "fail": 6
+      "verified": 5,
+      "unsure": 2,
+      "fail": 13
     },
     "general": {
       "attempted": 15,
@@ -70,11 +70,11 @@
   "error_types": {
     "verdict:gold_match_failed": 4,
     "verdict:strict_explanation_error": 11,
-    "gold_policy:wording_only": 13,
-    "verdict:fabrication": 3,
-    "gold_policy:contradiction": 1,
-    "verdict:official_text_contradicted": 1,
-    "gold_policy:unsure": 3
+    "gold_policy:contradiction": 13,
+    "verdict:official_text_contradicted": 13,
+    "gold_policy:wording_only": 2,
+    "gold_policy:unsure": 2,
+    "verdict:fabrication": 3
   },
   "cost": {
     "cap_cny": 25.0,
@@ -147,6 +147,26 @@
       },
       "report": "/workspace/hamllm/data/verified/fcc_part97/verdict_rescore_james_gold_policy.json",
       "rescored_at": "2026-11-20 17:23 "
+    },
+    "round4_key_facts": {
+      "policy_time": "2026-11-20 18:00 America/New_York",
+      "approved_by": "James",
+      "approved_at": "2026-11-20 6:00 PM America/New_York",
+      "n_changed": 10,
+      "why_counts": {
+        "contradiction_fail": 8,
+        "insufficient_key_fact_evidence": 2
+      },
+      "by_mode_pool_why": {
+        "open:part97:contradiction_fail": 1,
+        "closed:part97:insufficient_key_fact_evidence": 2,
+        "closed:part97:contradiction_fail": 7
+      },
+      "key_fact_coverage_threshold": 0.45,
+      "report": "/workspace/hamllm/data/verified/fcc_part97/verdict_rescore_round4_key_facts.json",
+      "rescored_at": "2026-11-20 18:25 America/New_York",
+      "offline": true,
+      "api_called": false
     }
   }
 }

@@ -271,3 +271,183 @@ def test_ondisk_regulation_contradiction_or_unsure_not_verified_without_policy()
                 assert rec["verdicts"]["cross_model"] in {"unsure", "fail"}
                 assert rec.get("verified") is False
     assert n > 0
+
+
+# --- Round 4 (James 2026-11-20 18:00 America/New_York) ---
+
+SIX_REAL_IDS = [
+    "fcc-part97-97.513-flash-closed",
+    "fcc-part97-97.401-flash-closed",
+    "fcc-part97-97.303-a-e-flash-closed",
+    "fcc-part97-97.311-flash-closed",
+    "fcc-part97-97.407-d-flash-closed",
+    "fcc-part97-97.301-c-d-flash-open",
+]
+
+
+def _load_verified_record(record_id: str) -> dict:
+    root = Path(__file__).resolve().parents[1]
+    for name in ("open.jsonl", "closed.jsonl"):
+        for rec in load_jsonl(root / "data" / "verified" / "fcc_part97" / name):
+            if rec.get("id") == record_id:
+                return rec
+    raise AssertionError(f"missing verified record {record_id}")
+
+
+def _seed_by_id(seed_id: str) -> dict:
+    root = Path(__file__).resolve().parents[1]
+    for s in load_jsonl(root / "data" / "seeds" / "fcc_part97.jsonl"):
+        if s["id"] == seed_id:
+            return s
+    raise AssertionError(f"missing seed {seed_id}")
+
+
+def _rescore_recorded(record_id: str) -> dict:
+    rec = _load_verified_record(record_id)
+    seed = _seed_by_id(rec["seed_id"])
+    gen = {
+        "question": rec.get("question") or "",
+        "answer": rec.get("answer") or "",
+        "explanation": rec.get("explanation") or "",
+    }
+    judge = {
+        "fabrication": False,
+        "steps": (rec.get("verdicts") or {}).get("judge_steps") or [],
+    }
+    return assemble(seed, gen, judge, rec.get("mode") or "open", 0, 0, rec.get("judge_error"))
+
+
+def test_round4_six_real_records_fail_or_not_verified():
+    """The six wording_only flips that were real contradictions must not verify."""
+    for rid in SIX_REAL_IDS:
+        out = _rescore_recorded(rid)
+        assert out["verified"] is False, rid
+        assert out["verdicts"]["cross_model"] in {"fail", "unsure"}, (
+            rid,
+            out["verdicts"]["cross_model"],
+            out["verdicts"].get("gold_policy"),
+            out["verdicts"].get("script_reasons"),
+        )
+
+
+def test_wording_only_requires_positive_key_fact_evidence():
+    """Passing judge steps plus no regex hit is not enough without key-fact overlap."""
+    gen = {
+        "question": "What is 47 CFR 97.1 about?",
+        "answer": "This is a short regulation in the amateur radio service.",
+        "explanation": "It is one of the rules in Part 97.",
+    }
+    out = assemble(REG_SEED, gen, {"fabrication": False, "steps": PASS_STEPS}, "open", 0, 0)
+    assert out["verdicts"]["gold_match"] is False
+    assert out["verified"] is False
+    assert out["verdicts"]["cross_model"] == "unsure"
+    assert out["verdicts"]["gold_policy"] == "unsure"
+
+
+def test_may_vs_must_polarity_fails():
+    seed = dict(REG_SEED)
+    seed["gold_answer"] = (
+        "A VE session manager may be selected by the VE team for each examination "
+        "session. The VE session manager must be accredited as a VE by the same VEC "
+        "that coordinates the examination session."
+    )
+    seed["source_text"] = "§ 97.513 VE session manager requirements. " + seed["gold_answer"]
+    gen = {
+        "question": "Who may manage a VE session?",
+        "answer": (
+            "Each examination session must be managed by a session manager who must "
+            "be selected from the VE team and must be accredited by the coordinating "
+            "organization(s) for the location."
+        ),
+        "explanation": "The session manager is required to come from the team.",
+    }
+    reasons = regulation_contradictions(
+        official_regulation_text(seed), gen["answer"], gen["explanation"]
+    )
+    assert any("may vs must" in r or "polarity" in r for r in reasons), reasons
+    out = assemble(seed, gen, {"fabrication": False, "steps": PASS_STEPS}, "open", 0, 0)
+    assert out["verified"] is False
+    assert out["verdicts"]["cross_model"] == "fail"
+    assert out["verdicts"]["gold_policy"] == "contradiction"
+
+
+def test_frequency_range_must_match_same_region_not_merely_appear():
+    """3.800-3.900 appears as General 75 m Region 3; using it for Region 2 must fail."""
+    seed = dict(REG_SEED)
+    seed["id"] = "fcc-part97-97.301-c-d-test"
+    seed["source_id"] = "97.301(c-d)"
+    table = (
+        "(d) For a station having a control operator who has been granted an "
+        "operator license of General Class:\n"
+        "Wavelength band | ITU Region 1 | ITU Region 2 | ITU Region 3 | Sharing\n"
+        "HF | MHz | MHz | MHz | —\n"
+        "75 m | — | 3.800-4.000 | 3.800-3.900 | (a)\n"
+    )
+    seed["gold_answer"] = table
+    seed["source_text"] = "§ 97.301 Authorized frequency bands.\n" + table
+    gen = {
+        "question": "What are the General Class 75 m allocations?",
+        "answer": (
+            "For General Class, 75 m is 3.800-4.000 MHz (Region 1), "
+            "3.800-3.900 MHz (Region 2), and 3.800-3.900 MHz (Region 3)."
+        ),
+        "explanation": "The Region 2 figure is taken from the same table.",
+    }
+    reasons = regulation_contradictions(
+        official_regulation_text(seed), gen["answer"], gen["explanation"]
+    )
+    assert reasons, "Region 2 3.800-3.900 must be bound to the Region 2 official cell"
+    joined = " ".join(reasons)
+    assert "region 2" in joined.lower() or "no allocation" in joined.lower() or "3.8" in joined
+    out = assemble(seed, gen, {"fabrication": False, "steps": PASS_STEPS}, "open", 0, 0)
+    assert out["verified"] is False
+    assert out["verdicts"]["cross_model"] == "fail"
+    assert out["verdicts"]["gold_policy"] == "contradiction"
+
+
+def test_only_claim_not_in_official_text_fails():
+    seed = dict(REG_SEED)
+    seed["gold_answer"] = (
+        "Spread spectrum transmissions are authorized under this part when they "
+        "comply with the technical standards in this section."
+    )
+    seed["source_text"] = "§ 97.311 SS emission types. " + seed["gold_answer"]
+    gen = {
+        "question": "Which spread spectrum types are allowed?",
+        "answer": (
+            "Only frequency hopping (FH) and direct sequence (DS) spread spectrum "
+            "emissions are authorized."
+        ),
+        "explanation": "The rule limits SS to FH and DS.",
+    }
+    reasons = regulation_contradictions(
+        official_regulation_text(seed), gen["answer"], gen["explanation"]
+    )
+    assert any("only-claim" in r or "frequency hopping" in r for r in reasons), reasons
+    out = assemble(seed, gen, {"fabrication": False, "steps": PASS_STEPS}, "open", 0, 0)
+    assert out["verified"] is False
+    assert out["verdicts"]["cross_model"] == "fail"
+
+
+def test_exclusive_emergency_only_claim_fails_when_official_allows_drills():
+    seed = dict(REG_SEED)
+    seed["gold_answer"] = (
+        "(d)(4) RACES stations may also transmit communications for drills and tests "
+        "necessary to ensure the readiness of RACES, not to exceed 1 hour per week, "
+        "or 72 hours twice a year with prior approval."
+    )
+    seed["source_text"] = "§ 97.407 RACES. " + seed["gold_answer"]
+    gen = {
+        "question": "When may RACES operate under 97.407(d)?",
+        "answer": (
+            "RACES stations may operate only when a civil emergency has been declared."
+        ),
+        "explanation": "The authorization is limited to a declared civil emergency.",
+    }
+    reasons = regulation_contradictions(
+        official_regulation_text(seed), gen["answer"], gen["explanation"]
+    )
+    assert any("drill" in r or "emergency-only" in r for r in reasons), reasons
+    out = assemble(seed, gen, {"fabrication": False, "steps": PASS_STEPS}, "open", 0, 0)
+    assert out["verified"] is False
+    assert out["verdicts"]["cross_model"] == "fail"

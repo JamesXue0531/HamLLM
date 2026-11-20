@@ -1,0 +1,727 @@
+{
+  "reason": "James 2026-11-20 18:00 America/New_York (round 4, approved): wording-only pass requires positive evidence of agreement (official key-fact coverage >= 0.45); otherwise gold aspect is unsure, not verified. Real contradictions fail: may vs must/shall, permitted vs prohibited, only/all universal claims not in the official text, answering a different section, spelled-out numbers (sixteen), and numbers/ranges bound to the same class/band/region row. Offline rescore from saved raw judges. No API.",
+  "policy_time": "2026-11-20 18:00 America/New_York",
+  "approved_by": "James",
+  "approved_at": "2026-11-20 6:00 PM America/New_York",
+  "offline": true,
+  "api_called": false,
+  "key_fact_coverage_threshold": 0.45,
+  "n_changed": 10,
+  "why_counts": {
+    "contradiction_fail": 8,
+    "insufficient_key_fact_evidence": 2
+  },
+  "by_mode_pool_why": {
+    "open:part97:contradiction_fail": 1,
+    "closed:part97:insufficient_key_fact_evidence": 2,
+    "closed:part97:contradiction_fail": 7
+  },
+  "before": {
+    "open": {
+      "by_pool": {
+        "technician": {
+          "attempted": 409,
+          "verified": 406,
+          "unsure": 0,
+          "fail": 3
+        },
+        "general": {
+          "attempted": 423,
+          "verified": 416,
+          "unsure": 0,
+          "fail": 7
+        },
+        "extra": {
+          "attempted": 599,
+          "verified": 592,
+          "unsure": 0,
+          "fail": 7
+        },
+        "part97": {
+          "attempted": 90,
+          "verified": 90,
+          "unsure": 0,
+          "fail": 0
+        }
+      },
+      "totals": {
+        "attempted": 1521,
+        "verified": 1504,
+        "unsure": 0,
+        "fail": 17
+      }
+    },
+    "closed": {
+      "by_pool": {
+        "extra": {
+          "attempted": 30,
+          "verified": 26,
+          "unsure": 0,
+          "fail": 4
+        },
+        "part97": {
+          "attempted": 20,
+          "verified": 14,
+          "unsure": 0,
+          "fail": 6
+        },
+        "general": {
+          "attempted": 15,
+          "verified": 14,
+          "unsure": 0,
+          "fail": 1
+        },
+        "technician": {
+          "attempted": 15,
+          "verified": 15,
+          "unsure": 0,
+          "fail": 0
+        }
+      },
+      "totals": {
+        "attempted": 80,
+        "verified": 69,
+        "unsure": 0,
+        "fail": 11
+      }
+    }
+  },
+  "after": {
+    "open": {
+      "by_pool": {
+        "technician": {
+          "attempted": 409,
+          "verified": 406,
+          "unsure": 0,
+          "fail": 3
+        },
+        "general": {
+          "attempted": 423,
+          "verified": 416,
+          "unsure": 0,
+          "fail": 7
+        },
+        "extra": {
+          "attempted": 599,
+          "verified": 592,
+          "unsure": 0,
+          "fail": 7
+        },
+        "part97": {
+          "attempted": 90,
+          "verified": 89,
+          "unsure": 0,
+          "fail": 1
+        }
+      },
+      "totals": {
+        "attempted": 1521,
+        "verified": 1503,
+        "unsure": 0,
+        "fail": 18
+      }
+    },
+    "closed": {
+      "by_pool": {
+        "extra": {
+          "attempted": 30,
+          "verified": 26,
+          "unsure": 0,
+          "fail": 4
+        },
+        "part97": {
+          "attempted": 20,
+          "verified": 5,
+          "unsure": 2,
+          "fail": 13
+        },
+        "general": {
+          "attempted": 15,
+          "verified": 14,
+          "unsure": 0,
+          "fail": 1
+        },
+        "technician": {
+          "attempted": 15,
+          "verified": 15,
+          "unsure": 0,
+          "fail": 0
+        }
+      },
+      "totals": {
+        "attempted": 80,
+        "verified": 60,
+        "unsure": 2,
+        "fail": 18
+      }
+    }
+  },
+  "twelve_wording_only_flips": [
+    {
+      "id": "fcc-part97-97.301-c-d-flash-open",
+      "seed_id": "fcc-part97-97.301-c-d",
+      "mode": "open",
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "old_verified": true,
+      "new_verified": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "gold_match": false,
+      "key_fact_coverage": 0.42028985507246375,
+      "contradictions": [
+        "frequency range 3.8–4 given for general 75/80 m region 1 but official cell has no allocation",
+        "frequency range 3.8–3.9 contradicts the official general 75/80 m region 2 allocation",
+        "frequency range 3.8–4 contradicts the official general 75/80 m region  allocation",
+        "frequency range 3.8–3.9 contradicts the official general 75/80 m region  allocation"
+      ],
+      "why": "contradiction_fail",
+      "reasons": [
+        "official text contradicted: frequency range 3.8–4 given for general 75/80 m region 1 but official cell has no allocation; frequency range 3.8–3.9 contradicts the official general 75/80 m region 2 allocation; frequency range 3.8–4 contradicts the official general 75/80 m region  allocation; frequency range 3.8–3.9 contradicts the official general 75/80 m region  allocation"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.301-e-flash-open",
+      "seed_id": "fcc-part97-97.301-e",
+      "mode": "open",
+      "old_verdict": "pass",
+      "new_verdict": "pass",
+      "old_verified": true,
+      "new_verified": true,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "wording_only",
+      "gold_match": false,
+      "key_fact_coverage": 0.7105263157894737,
+      "contradictions": [],
+      "why": "unchanged_wording_only_pass",
+      "reasons": []
+    },
+    {
+      "id": "fcc-part97-97.305-i-v-flash-open",
+      "seed_id": "fcc-part97-97.305-i-v",
+      "mode": "open",
+      "old_verdict": "pass",
+      "new_verdict": "pass",
+      "old_verified": true,
+      "new_verified": true,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "wording_only",
+      "gold_match": false,
+      "key_fact_coverage": 0.6129032258064516,
+      "contradictions": [],
+      "why": "unchanged_wording_only_pass",
+      "reasons": []
+    },
+    {
+      "id": "fcc-part97-97.21-i-c-flash-closed",
+      "seed_id": "fcc-part97-97.21-i-c",
+      "mode": "closed",
+      "old_verdict": "pass",
+      "new_verdict": "unsure",
+      "old_verified": true,
+      "new_verified": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "unsure",
+      "gold_match": false,
+      "key_fact_coverage": 0.30434782608695654,
+      "contradictions": [],
+      "why": "insufficient_key_fact_evidence",
+      "reasons": [
+        "gold aspect unsure"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.119-f-g-flash-closed",
+      "seed_id": "fcc-part97-97.119-f-g",
+      "mode": "closed",
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "old_verified": true,
+      "new_verified": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "gold_match": false,
+      "key_fact_coverage": 0.08333333333333333,
+      "contradictions": [
+        "answer appears to address a different section or rule"
+      ],
+      "why": "contradiction_fail",
+      "reasons": [
+        "official text contradicted: answer appears to address a different section or rule"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.213-flash-closed",
+      "seed_id": "fcc-part97-97.213",
+      "mode": "closed",
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "old_verified": true,
+      "new_verified": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "gold_match": false,
+      "key_fact_coverage": 0.18,
+      "contradictions": [
+        "answer appears to address a different section or rule"
+      ],
+      "why": "contradiction_fail",
+      "reasons": [
+        "official text contradicted: answer appears to address a different section or rule"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.407-d-flash-closed",
+      "seed_id": "fcc-part97-97.407-d",
+      "mode": "closed",
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "old_verified": true,
+      "new_verified": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "gold_match": false,
+      "key_fact_coverage": 0.15476190476190477,
+      "contradictions": [
+        "answer appears to address a different section or rule",
+        "only-claim not in official text (impose, purpose, restrictions, suspend)",
+        "exclusive emergency-only claim contradicts official drill/test authorization"
+      ],
+      "why": "contradiction_fail",
+      "reasons": [
+        "official text contradicted: answer appears to address a different section or rule; only-claim not in official text (impose, purpose, restrictions, suspend); exclusive emergency-only claim contradicts official drill/test authorization"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.109-flash-closed",
+      "seed_id": "fcc-part97-97.109",
+      "mode": "closed",
+      "old_verdict": "pass",
+      "new_verdict": "unsure",
+      "old_verified": true,
+      "new_verified": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "unsure",
+      "gold_match": false,
+      "key_fact_coverage": 0.23076923076923078,
+      "contradictions": [],
+      "why": "insufficient_key_fact_evidence",
+      "reasons": [
+        "gold aspect unsure"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.311-flash-closed",
+      "seed_id": "fcc-part97-97.311",
+      "mode": "closed",
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "old_verified": true,
+      "new_verified": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "gold_match": false,
+      "key_fact_coverage": 0.2857142857142857,
+      "contradictions": [
+        "only-claim (frequency hopping / direct sequence) is not in the official text",
+        "only-claim not in official text (ds, fh, prohibits)"
+      ],
+      "why": "contradiction_fail",
+      "reasons": [
+        "official text contradicted: only-claim (frequency hopping / direct sequence) is not in the official text; only-claim not in official text (ds, fh, prohibits)"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.401-flash-closed",
+      "seed_id": "fcc-part97-97.401",
+      "mode": "closed",
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "old_verified": true,
+      "new_verified": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "gold_match": false,
+      "key_fact_coverage": 0.1891891891891892,
+      "contradictions": [
+        "answer appears to address a different section or rule"
+      ],
+      "why": "contradiction_fail",
+      "reasons": [
+        "official text contradicted: answer appears to address a different section or rule"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.513-flash-closed",
+      "seed_id": "fcc-part97-97.513",
+      "mode": "closed",
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "old_verified": true,
+      "new_verified": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "gold_match": false,
+      "key_fact_coverage": 0.35294117647058826,
+      "contradictions": [
+        "may vs must/shall polarity reversed (each, examination, manager, session)"
+      ],
+      "why": "contradiction_fail",
+      "reasons": [
+        "official text contradicted: may vs must/shall polarity reversed (each, examination, manager, session)"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.303-a-e-flash-closed",
+      "seed_id": "fcc-part97-97.303-a-e",
+      "mode": "closed",
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "old_verified": true,
+      "new_verified": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "gold_match": false,
+      "key_fact_coverage": 0.16666666666666666,
+      "contradictions": [
+        "answer appears to address a different section or rule",
+        "universal interference-acceptance claim; official duty is secondary-to-primary"
+      ],
+      "why": "contradiction_fail",
+      "reasons": [
+        "official text contradicted: answer appears to address a different section or rule; universal interference-acceptance claim; official duty is secondary-to-primary"
+      ]
+    }
+  ],
+  "unchanged_pools": "technician, general, extra (open and closed): no verdict changes",
+  "prior_rescores": {
+    "gold_match_restore": "verdict_rescore_gold_match.json",
+    "review_items": "verdict_rescore_review_items.json",
+    "james_gold_policy": "verdict_rescore_james_gold_policy.json"
+  },
+  "table_seed_fix": "build_fcc_part97_seeds._table_to_text now keeps empty table cells as —, so General 75 m Region 1 is empty and Region 2 is 3.800-4.000 MHz.",
+  "changed": [
+    {
+      "id": "fcc-part97-97.301-c-d-flash-open",
+      "seed_id": "fcc-part97-97.301-c-d",
+      "mode": "open",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "key_fact_coverage": 0.42028985507246375,
+      "key_fact_coverage_threshold": 0.45,
+      "contradictions": [
+        "frequency range 3.8–4 given for general 75/80 m region 1 but official cell has no allocation",
+        "frequency range 3.8–3.9 contradicts the official general 75/80 m region 2 allocation",
+        "frequency range 3.8–4 contradicts the official general 75/80 m region  allocation",
+        "frequency range 3.8–3.9 contradicts the official general 75/80 m region  allocation"
+      ],
+      "why": "contradiction_fail",
+      "new_reasons": [
+        "official text contradicted: frequency range 3.8–4 given for general 75/80 m region 1 but official cell has no allocation; frequency range 3.8–3.9 contradicts the official general 75/80 m region 2 allocation; frequency range 3.8–4 contradicts the official general 75/80 m region  allocation; frequency range 3.8–3.9 contradicts the official general 75/80 m region  allocation"
+      ],
+      "audit_reasons": [
+        "official text contradicted: frequency range 3.8–4 given for general 75/80 m region 1 but official cell has no allocation; frequency range 3.8–3.9 contradicts the official general 75/80 m region 2 allocation; frequency range 3.8–4 contradicts the official general 75/80 m region  allocation; frequency range 3.8–3.9 contradicts the official general 75/80 m region  allocation",
+        "gold_match lexical mismatch (not the fail reason alone)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=fail"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.21-i-c-flash-closed",
+      "seed_id": "fcc-part97-97.21-i-c",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "unsure",
+      "gold_match": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "unsure",
+      "key_fact_coverage": 0.30434782608695654,
+      "key_fact_coverage_threshold": 0.45,
+      "contradictions": [],
+      "why": "insufficient_key_fact_evidence",
+      "new_reasons": [
+        "gold aspect unsure"
+      ],
+      "audit_reasons": [
+        "gold lexical mismatch; key-fact coverage 0.30 < 0.45 threshold, no positive evidence of agreement -> unsure (James 2026-11-20 18:00 America/New_York, round 4)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=unsure"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.119-f-g-flash-closed",
+      "seed_id": "fcc-part97-97.119-f-g",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "key_fact_coverage": 0.08333333333333333,
+      "key_fact_coverage_threshold": 0.45,
+      "contradictions": [
+        "answer appears to address a different section or rule"
+      ],
+      "why": "contradiction_fail",
+      "new_reasons": [
+        "official text contradicted: answer appears to address a different section or rule"
+      ],
+      "audit_reasons": [
+        "official text contradicted: answer appears to address a different section or rule",
+        "gold_match lexical mismatch (not the fail reason alone)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=fail"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.213-flash-closed",
+      "seed_id": "fcc-part97-97.213",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "key_fact_coverage": 0.18,
+      "key_fact_coverage_threshold": 0.45,
+      "contradictions": [
+        "answer appears to address a different section or rule"
+      ],
+      "why": "contradiction_fail",
+      "new_reasons": [
+        "official text contradicted: answer appears to address a different section or rule"
+      ],
+      "audit_reasons": [
+        "official text contradicted: answer appears to address a different section or rule",
+        "gold_match lexical mismatch (not the fail reason alone)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=fail"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.407-d-flash-closed",
+      "seed_id": "fcc-part97-97.407-d",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "key_fact_coverage": 0.15476190476190477,
+      "key_fact_coverage_threshold": 0.45,
+      "contradictions": [
+        "answer appears to address a different section or rule",
+        "only-claim not in official text (impose, purpose, restrictions, suspend)",
+        "exclusive emergency-only claim contradicts official drill/test authorization"
+      ],
+      "why": "contradiction_fail",
+      "new_reasons": [
+        "official text contradicted: answer appears to address a different section or rule; only-claim not in official text (impose, purpose, restrictions, suspend); exclusive emergency-only claim contradicts official drill/test authorization"
+      ],
+      "audit_reasons": [
+        "official text contradicted: answer appears to address a different section or rule; only-claim not in official text (impose, purpose, restrictions, suspend); exclusive emergency-only claim contradicts official drill/test authorization",
+        "gold_match lexical mismatch (not the fail reason alone)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=fail"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.109-flash-closed",
+      "seed_id": "fcc-part97-97.109",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "unsure",
+      "gold_match": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "unsure",
+      "key_fact_coverage": 0.23076923076923078,
+      "key_fact_coverage_threshold": 0.45,
+      "contradictions": [],
+      "why": "insufficient_key_fact_evidence",
+      "new_reasons": [
+        "gold aspect unsure"
+      ],
+      "audit_reasons": [
+        "gold lexical mismatch; key-fact coverage 0.23 < 0.45 threshold, no positive evidence of agreement -> unsure (James 2026-11-20 18:00 America/New_York, round 4)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=unsure"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.311-flash-closed",
+      "seed_id": "fcc-part97-97.311",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "key_fact_coverage": 0.2857142857142857,
+      "key_fact_coverage_threshold": 0.45,
+      "contradictions": [
+        "only-claim (frequency hopping / direct sequence) is not in the official text",
+        "only-claim not in official text (ds, fh, prohibits)"
+      ],
+      "why": "contradiction_fail",
+      "new_reasons": [
+        "official text contradicted: only-claim (frequency hopping / direct sequence) is not in the official text; only-claim not in official text (ds, fh, prohibits)"
+      ],
+      "audit_reasons": [
+        "official text contradicted: only-claim (frequency hopping / direct sequence) is not in the official text; only-claim not in official text (ds, fh, prohibits)",
+        "gold_match lexical mismatch (not the fail reason alone)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=fail"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.401-flash-closed",
+      "seed_id": "fcc-part97-97.401",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "key_fact_coverage": 0.1891891891891892,
+      "key_fact_coverage_threshold": 0.45,
+      "contradictions": [
+        "answer appears to address a different section or rule"
+      ],
+      "why": "contradiction_fail",
+      "new_reasons": [
+        "official text contradicted: answer appears to address a different section or rule"
+      ],
+      "audit_reasons": [
+        "official text contradicted: answer appears to address a different section or rule",
+        "gold_match lexical mismatch (not the fail reason alone)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=fail"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.513-flash-closed",
+      "seed_id": "fcc-part97-97.513",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "key_fact_coverage": 0.35294117647058826,
+      "key_fact_coverage_threshold": 0.45,
+      "contradictions": [
+        "may vs must/shall polarity reversed (each, examination, manager, session)"
+      ],
+      "why": "contradiction_fail",
+      "new_reasons": [
+        "official text contradicted: may vs must/shall polarity reversed (each, examination, manager, session)"
+      ],
+      "audit_reasons": [
+        "official text contradicted: may vs must/shall polarity reversed (each, examination, manager, session)",
+        "gold_match lexical mismatch (not the fail reason alone)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=fail"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.303-a-e-flash-closed",
+      "seed_id": "fcc-part97-97.303-a-e",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verified": true,
+      "new_verified": false,
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "gold_match": false,
+      "old_gold_policy": "wording_only",
+      "new_gold_policy": "contradiction",
+      "key_fact_coverage": 0.16666666666666666,
+      "key_fact_coverage_threshold": 0.45,
+      "contradictions": [
+        "answer appears to address a different section or rule",
+        "universal interference-acceptance claim; official duty is secondary-to-primary"
+      ],
+      "why": "contradiction_fail",
+      "new_reasons": [
+        "official text contradicted: answer appears to address a different section or rule; universal interference-acceptance claim; official duty is secondary-to-primary"
+      ],
+      "audit_reasons": [
+        "official text contradicted: answer appears to address a different section or rule; universal interference-acceptance claim; official duty is secondary-to-primary",
+        "gold_match lexical mismatch (not the fail reason alone)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=fail"
+      ]
+    }
+  ],
+  "rescored_at": "2026-11-20 18:25 America/New_York"
+}
