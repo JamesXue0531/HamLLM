@@ -1,7 +1,7 @@
 # HamLLM 语料试点方案 / Corpus Pilot Plan
 
-**状态 Status：** 已批准。第一、二轮试点已跑完（见 `RESULTS.md`）。本文件记录现行规则与第二轮结论。评委总分改由脚本根据逐步 JSON 计算，由程序专家在独立 PR 中实现（本提交不改评判代码）。
-**Status:** Approved. Rounds 1 and 2 of the pilot are done (see `RESULTS.md`). This file records the standing rules and Round-2 findings. The overall judge verdict will be computed by the script from per-step JSON and will be implemented by 程序专家 in a separate PR (this commit does not change judge code).
+**状态 Status：** 已批准。第一、二轮试点已跑完（见 `RESULTS.md`）。本文件记录现行规则与第二轮结论。评委总分已改由脚本根据逐步 JSON 计算（见 `compute_script_verdict`）；模型写的总判被忽略。
+**Status:** Approved. Rounds 1 and 2 of the pilot are done (see `RESULTS.md`). This file records the standing rules and Round-2 findings. The overall judge verdict is now computed by the script from per-step JSON (`compute_script_verdict`); any overall verdict the model writes is ignored.
 
 **日期 Date：** 2026-11-20（America/New_York）
 **试点范围 Scope：** 仅 DeepSeek（不用百炼 / Qwen）。基座仍定为后续训练用的 Qwen3 8B（CPT → SFT → DPO），本步只比较生成质量。
@@ -24,8 +24,8 @@ Generate Q&A from the same 200 seeds with `deepseek-flash` and `deepseek-v4-pro`
 **(a) 生成必须从已知正确答案出发。** 每条语料的标准答案只能来自：官方题库答案、正式法规条文，或 Python / ngspice 算出的结果。模型只负责把已知正确答案写成教学讲解（题目可以改写，但不得改答案）。**禁止**让模型凭空发明问答或自拟数值/条款后再“讲解”。
 **(a) Generation must always start from a known-correct answer.** Gold may only come from an official pool key, enacted regulation text, or a Python / ngspice result. The model only writes a teaching explanation of that gold (it may paraphrase the question, but must not change the answer). It must **never** invent a Q+A pair or make up values / rule citations and then “explain” them.
 
-**(b) 总分由脚本根据逐步结果计算，模型不再写总判。** 评委模型只输出结构化逐步 JSON，每一步含 `verdict: pass|fail` 与简短 `reason`。脚本根据这些逐步结果计算最终结论（任一步失败则总分失败等）。模型不得再输出 `verdict` / `final_correct` 一类总判字段，以免出现“逐步全过、总判却是 fail”的不一致（第二轮已见到）。本条的代码改动由程序专家在 PR 中完成。
-**(b) The final verdict is computed by the script from per-step structured judge results.** The judge model outputs only structured per-step JSON: each step has `verdict: pass|fail` and a short `reason`. The script derives the overall result from those steps (for example, any failed step means an overall fail). The model must no longer write an overall `verdict` / `final_correct` field, which in Round 2 already produced inconsistencies (all steps pass, overall fail). 程序专家 will implement this in a PR.
+**(b) 总分由脚本根据逐步结果计算，模型不再写总判。** 评委模型只输出结构化逐步 JSON，每一步含 `verdict: pass|fail` 与简短 `reason`。脚本根据这些逐步结果计算最终结论（任一步失败则总分失败等）。模型不得再输出 `verdict` / `final_correct` 一类总判字段，以免出现“逐步全过、总判却是 fail”的不一致（第二轮已见到）。本条已在 `scripts/common.py` 的 `compute_script_verdict` 中实现，并由 `run_pilot.py` / `run_round2.py` / `reverify.py` 调用。
+**(b) The final verdict is computed by the script from per-step structured judge results.** The judge model outputs only structured per-step JSON: each step has `verdict: pass|fail` and a short `reason`. The script derives the overall result from those steps (for example, any failed step means an overall fail). The model must no longer write an overall `verdict` / `final_correct` field, which in Round 2 already produced inconsistencies (all steps pass, overall fail). This is implemented in `compute_script_verdict` (`scripts/common.py`) and used by `run_pilot.py` / `run_round2.py` / `reverify.py`.
 
 
 ## 2. 样本构成 / Sample mix（共 200 条 / 200 items）
@@ -105,8 +105,8 @@ Run **off-peak only**. Peak hours are Monday–Friday except Chinese public holi
 }
 ```
 
-`verdicts.cross_model` 的总分必须由脚本根据评委返回的逐步 `steps[].verdict` 计算，而不是采用模型自己写的总判（实现见程序专家的后续 PR）。`verified == true` 仅当适用的 Python / ngspice 核验通过，且脚本计算的交叉核验不是 `fail`。报告中的时延与费用按模型汇总，不写入含密钥的原始响应。
-The overall `verdicts.cross_model` value must be computed by the script from the judge’s per-step `steps[].verdict` fields, not taken from a model-written overall verdict (implementation is in 程序专家’s follow-up PR). `verified` is true only when applicable Python / ngspice checks pass and the script-computed cross-check is not `fail`. Latency and cost are aggregated per model in the report; raw API payloads that could contain secrets are not stored.
+`verdicts.cross_model` 的总分必须由脚本根据评委返回的逐步 `steps[].verdict` 计算，而不是采用模型自己写的总判（已由 `compute_script_verdict` 实现）。`verified == true` 仅当适用的 Python / ngspice 核验通过，且脚本计算的交叉核验不是 `fail`。报告中的时延与费用按模型汇总，不写入含密钥的原始响应。
+The overall `verdicts.cross_model` value must be computed by the script from the judge’s per-step `steps[].verdict` fields, not taken from a model-written overall verdict (implemented by `compute_script_verdict`). `verified` is true only when applicable Python / ngspice checks pass and the script-computed cross-check is not `fail`. Latency and cost are aggregated per model in the report; raw API payloads that could contain secrets are not stored.
 
 ---
 
@@ -227,6 +227,48 @@ Round 2 regenerated the same 200 seeds with `deepseek-flash`, judged step-by-ste
 
 ## 12. 下一步 / Next steps
 
-1. 程序专家按规则 (b) 开 PR：评委只输出逐步 `pass|fail`+原因，脚本计算总分；不要在本仓库的这次初始提交里改评判代码。程序专家 should open a PR for rule (b): the judge emits only per-step `pass|fail` plus a reason, and the script computes the overall verdict. Do not implement that judge fix in this initial commit.
+1. ~~规则 (b) 代码~~ 已落地（脚本计算总分，忽略模型总判）。第二轮 250 条已离线重算。Rule (b) is implemented; Round-2’s 250 records were rescored offline.
 2. 后续生成一律遵守规则 (a)：先有金标准，再写讲解。All later generation must follow rule (a): gold first, then the explanation.
 3. 扩大语料时优先补强中国规章与振荡器，并继续用闭卷（只看答案字段）衡量真实正确率。When scaling the corpus, strengthen China regulation and oscillator items first, and keep measuring real accuracy with closed-book, answer-only scoring.
+4. 下一里程碑（尚未开跑，见 §13）：用官方 FCC 题库全文 + 47 CFR Part 97 做讲解语料流水线。Next milestone (not started; see §13): a teaching-corpus pipeline over the full official FCC pools plus 47 CFR Part 97.
+
+---
+
+## 13. 下一里程碑（草案，不开跑）/ Next milestone (draft only, do not run)
+
+**目标 Goal：** 把全部现行 NCVEC 题库条目，加上一组 Part 97 法规讲解种子，做成遵守规则 (a)(b) 的教学语料：只从官方答案/法规正文生成讲解，评委只打逐步分，脚本给出总分，Python 重算数值题。不训练、不调用 API，直到 James 另批预算与窗口。
+**Goal:** Turn every current NCVEC pool item, plus a set of Part 97 teaching seeds, into a corpus under rules (a) and (b): explanations only from official keys / regulation text, step-only judging, script-computed verdicts, and Python recomputation for numeric items. No training and no API calls until James approves a budget and window.
+
+**规模 Size（来自 box 上官方文本的唯一题号，2026-11-20）：**
+**Size (unique official item IDs on the box, 2026-11-20):**
+
+| 来源 Source | 条数 Items |
+| --- | ---: |
+| Technician 2026–2030 | 409 |
+| General 2023–2027 | 432 |
+| Extra 2024–2028 | 603 |
+| 47 CFR Part 97 讲解种子（拟按主要条款各一条，金标准=eCFR 原文要点）Part 97 teaching seeds (proposed: one per major section, gold = official eCFR text) | ~100 |
+| **合计 Total** | **约 ~1,544** |
+
+**流水线 Pipeline（草案）：**
+1. 用现有 NCVEC 解析器从官方 PDF/TXT 抽出每题题干、选项与官方正确答案作为金标准。Parse each official stem, choices, and key.
+2. Part 97：按条款（如 97.1、97.3、97.5、频率与功率、呼号识别、第三方交通等）写种子，金标准只引用 eCFR 正文，不让模型编条款号。Build Part 97 seeds from eCFR text only; the model must not invent section numbers.
+3. `deepseek-flash` 在非思考、非高峰下写讲解（提示含金标准）；`deepseek-v4-pro` 只输出逐步 `pass|fail`+原因；`compute_script_verdict` 结合 Python 重算与单位/数量级检查给出总分。
+4. 抽约 50–100 条闭卷（不给金标准）抽检真实正确率，尤其是 Extra 计算题与 Part 97。Hold out 50–100 closed-book items to measure real accuracy, especially Extra calculation items and Part 97.
+5. 产出 JSONL + 双语对照表。硬顶建议 **¥25**。建议硬顶 ¥25。Official pool PDFs stay gitignored; do not republish stems in public docs.
+
+**费用估算 Cost estimate（非高峰、非思考 / off-peak, non-thinking；汇率 7.15 CNY/USD）：**
+标定来自第二轮实际均量，并留出题库条目更长提示的余量。Calibrated from Round-2 average tokens, with slack for longer official stems.
+
+| 方案 Case | flash 输入/输出 /call | v4-pro 输入/输出 /call | USD | CNY |
+| --- | ---: | ---: | ---: | ---: |
+| 偏低 Low（接近第二轮均量 R2-like） | 280 / 380 | 570 / 300 | ~$1.92 | **~¥13.7** |
+| 基准 Mid（推荐 recommended） | 700 / 400 | 800 / 300 | ~$2.27 | **~¥16.2** |
+| 偏高 High | 900 / 600 | 1000 / 400 | ~$3.01 | **~¥21.5** |
+| 基准 +10% 重试 Mid + 10% retries |  |  | ~$2.49 | **~¥17.8** |
+
+标价：flash $0.15 / $0.60，v4-pro $0.66 / $1.98（每百万 tokens，未命中缓存）。一次生成 + 一次逐步评判，约 1,544 次调用对。
+Prices: flash $0.15 / $0.60, v4-pro $0.66 / $1.98 per 1M tokens (cache miss). One generation + one step-judge, about 1,544 call pairs.
+
+**建议 Suggested ask：** 批准后在非高峰窗口跑，硬顶 **¥25**，预算按 **约 ¥18** 掌握。在此之前不要调用 API。
+**Suggested ask:** After approval, run off-peak with a hard cap of **¥25** and a working budget of **about ¥18**. Do not call the API before that approval.

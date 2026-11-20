@@ -1,0 +1,158 @@
+{
+  "n_total": 250,
+  "cross_model_changed": 7,
+  "verified_changed": 4,
+  "records_with_any_verdict_change": 7,
+  "by_file": {
+    "open.jsonl": {
+      "n": 200,
+      "cross_changed": 1,
+      "verified_changed": 1,
+      "any_changed": 1,
+      "old_verified": 194,
+      "new_verified": 193,
+      "old_cross": {
+        "pass": 194,
+        "fail": 6,
+        "unsure": 0
+      },
+      "new_cross": {
+        "pass": 193,
+        "fail": 7,
+        "unsure": 0
+      }
+    },
+    "closed.jsonl": {
+      "n": 50,
+      "cross_changed": 6,
+      "verified_changed": 3,
+      "any_changed": 6,
+      "old_verified": 31,
+      "new_verified": 30,
+      "old_cross": {
+        "pass": 34,
+        "fail": 16,
+        "unsure": 0
+      },
+      "new_cross": {
+        "pass": 30,
+        "fail": 20,
+        "unsure": 0
+      }
+    }
+  },
+  "changes": [
+    {
+      "id": "ckt-oscillator-04-flash-open",
+      "mode": "open",
+      "category": "circuit",
+      "circuit_kind": "oscillator",
+      "cross_model": [
+        "pass",
+        "fail"
+      ],
+      "verified": [
+        true,
+        false
+      ],
+      "reasons": [
+        "SPICE netlist: Netlist missing from answer."
+      ],
+      "steps_state": "fail"
+    },
+    {
+      "id": "ckt-bias-17-flash-closed",
+      "mode": "closed",
+      "category": "circuit",
+      "circuit_kind": "bias",
+      "cross_model": [
+        "fail",
+        "pass"
+      ],
+      "verified": [
+        false,
+        true
+      ],
+      "reasons": [],
+      "steps_state": "pass"
+    },
+    {
+      "id": "ckt-lc_filter-08-flash-closed",
+      "mode": "closed",
+      "category": "circuit",
+      "circuit_kind": "lc_filter",
+      "cross_model": [
+        "pass",
+        "fail"
+      ],
+      "verified": [
+        true,
+        false
+      ],
+      "reasons": [
+        "Return SPICE netlist: No netlist provided."
+      ],
+      "steps_state": "fail"
+    },
+    {
+      "id": "ckt-lc_filter-16-flash-closed",
+      "mode": "closed",
+      "category": "circuit",
+      "circuit_kind": "lc_filter",
+      "cross_model": [
+        "pass",
+        "fail"
+      ],
+      "verified": [
+        true,
+        false
+      ],
+      "reasons": [
+        "Return SPICE netlist: No netlist provided."
+      ],
+      "steps_state": "fail"
+    },
+    {
+      "id": "cn-cracB-MC1-0089-flash-closed",
+      "mode": "closed",
+      "category": "china",
+      "circuit_kind": null,
+      "cross_model": [
+        "pass",
+        "fail"
+      ],
+      "reasons": [
+        "gold_match failed"
+      ],
+      "steps_state": "pass"
+    },
+    {
+      "id": "cn-miit67-miit67-class-a-flash-closed",
+      "mode": "closed",
+      "category": "china",
+      "circuit_kind": null,
+      "cross_model": [
+        "pass",
+        "fail"
+      ],
+      "reasons": [
+        "gold_match failed"
+      ],
+      "steps_state": "pass"
+    },
+    {
+      "id": "cn-miit67-miit67-repeater-flash-closed",
+      "mode": "closed",
+      "category": "china",
+      "circuit_kind": null,
+      "cross_model": [
+        "pass",
+        "fail"
+      ],
+      "reasons": [
+        "gold_match failed"
+      ],
+      "steps_state": "pass"
+    }
+  ]
+}

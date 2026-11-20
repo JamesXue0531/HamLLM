@@ -27,6 +27,7 @@ from common import (  # noqa: E402
     SEEDS_PATH,
     CostTracker,
     append_jsonl,
+    compute_script_verdict,
     extract_json_object,
     get_api_key,
     is_peak,
@@ -442,12 +443,12 @@ def judge_messages(seed: dict, gen: dict) -> list[dict]:
         "You are a strict ham-radio examiner. Check EVERY reasoning step, not just the final answer. "
         "Recompute intermediate arithmetic. Flag a step as fail if a substitution, conversion, "
         "square root, voltage drop, or formula is wrong, even if the final answer is right. "
-        "Return compact JSON only: "
-        '{"verdict":"pass|fail|unsure","final_correct":bool,"fabrication":bool,'
-        '"explanation_error":bool,"steps":[{"step":"<=8 word label","verdict":"pass|fail","notes":"<=8 words"}],'
+        "Return compact JSON only (do NOT write an overall verdict or final_correct; "
+        "the script will compute those from your steps): "
+        '{"fabrication":bool,'
+        '"steps":[{"step":"<=8 word label","verdict":"pass|fail","reason":"<=8 words"}],'
         '"notes":"<=20 words"}. '
-        "At most 8 steps. Do not paste long equations or repeat the whole explanation. "
-        "verdict=pass only if final_correct, no failed step, and not fabrication. Finish the JSON."
+        "At most 8 steps. Do not paste long equations or repeat the whole explanation. Finish the JSON."
     )
     gold_vals = seed.get("gold_values") or {}
     user = (
@@ -488,17 +489,29 @@ def assemble(seed: dict, gen: dict, judge: dict | None, mode: str,
     answer = str(gen.get("answer") or "")
     expl = str(gen.get("explanation") or "")
     strict = strict_check(seed, answer, expl)
-    verdict = str((judge or {}).get("verdict") or "unsure").lower()
-    if verdict not in {"pass", "fail", "unsure"}:
-        verdict = "unsure"
+    # Model overall fields are kept for audit only; they do not decide the verdict.
     fab = bool((judge or {}).get("fabrication", False))
     judge_expl_err = bool((judge or {}).get("explanation_error", False))
     steps = (judge or {}).get("steps") or []
     agrees = gold_agrees(seed, answer, expl)
     py, py_notes = numeric_checks(seed, answer + "\n" + expl)
-    # Strict verified: gold match, no strict explanation error, judge not fail
-    # For open-book, gold was provided so gold_match should be high; closed-book is the real test.
-    verified = agrees and not strict["explanation_error"] and verdict != "fail" and py != "fail"
+    recompute_fail = (
+        (not agrees)
+        or bool(strict.get("explanation_error"))
+        or bool(strict.get("final_error"))
+        or py == "fail"
+    )
+    reasons = []
+    if not agrees:
+        reasons.append("gold_match failed")
+    reasons.extend(strict.get("failed_reasons") or [])
+    if py == "fail":
+        reasons.extend(list(py_notes or []) + ["python numeric fail"])
+    computed = compute_script_verdict(
+        judge, recompute_fail=recompute_fail, recompute_reasons=reasons
+    )
+    verdict = computed["verdict"]
+    verified = computed["verified"]
     return {
         "id": f"{seed['id']}-flash-{mode}",
         "seed_id": seed["id"],
@@ -517,6 +530,10 @@ def assemble(seed: dict, gen: dict, judge: dict | None, mode: str,
         "verdicts": {
             "cross_model": verdict,
             "cross_model_by": JUDGE_MODEL,
+            "verdict_source": "script",
+            "model_overall_ignored": computed["model_overall_ignored"],
+            "steps_state": computed["steps_state"],
+            "script_reasons": computed["reasons"],
             "judge_final_correct": (judge or {}).get("final_correct"),
             "judge_explanation_error": judge_expl_err,
             "judge_steps": steps,

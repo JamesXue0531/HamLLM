@@ -388,3 +388,77 @@ def si_farad(C: float) -> str:
     if C >= 1e-9:
         return f"{C*1e9:.4g} nF"
     return f"{C*1e12:.4g} pF"
+
+
+def judge_step_list(judge: dict | None) -> list[dict]:
+    """Per-step objects only; ignore overall model fields."""
+    steps = (judge or {}).get("steps") or []
+    if not isinstance(steps, list):
+        return []
+    return [s for s in steps if isinstance(s, dict)]
+
+
+def compute_script_verdict(
+    judge: dict | None = None,
+    *,
+    recompute_fail: bool = False,
+    recompute_reasons: list[str] | None = None,
+) -> dict:
+    """Compute the official verdict from per-step judge JSON and local checks.
+
+    Ignores any overall fields the model wrote (`verdict`, `final_correct`,
+    top-level `explanation_error`). Returns pass only if every parsed step is
+    pass (or there are no steps) AND recomputed numbers / unit-magnitude
+    checks succeeded.
+    """
+    ignored = {
+        "verdict": (judge or {}).get("verdict"),
+        "final_correct": (judge or {}).get("final_correct"),
+        "explanation_error": (judge or {}).get("explanation_error"),
+    }
+    step_verdicts: list[str] = []
+    step_fail_reasons: list[str] = []
+    for s in judge_step_list(judge):
+        v = str(s.get("verdict") or "").strip().lower()
+        if not v:
+            continue
+        if v not in {"pass", "fail", "unsure"}:
+            v = "unsure"
+        step_verdicts.append(v)
+        if v != "pass":
+            label = s.get("step") or s.get("text") or "step"
+            note = s.get("reason") or s.get("notes") or v
+            step_fail_reasons.append(f"{label}: {note}")
+
+    n = len(step_verdicts)
+    if n == 0:
+        steps_state = "na"
+    elif any(v == "fail" for v in step_verdicts):
+        steps_state = "fail"
+    elif any(v == "unsure" for v in step_verdicts):
+        steps_state = "unsure"
+    else:
+        steps_state = "pass"
+
+    reasons: list[str] = []
+    if steps_state in {"fail", "unsure"}:
+        reasons.extend(step_fail_reasons or [f"judge steps {steps_state}"])
+    if recompute_fail:
+        reasons.extend(list(recompute_reasons or ["recompute/unit check failed"]))
+
+    if recompute_fail or steps_state == "fail":
+        verdict = "fail"
+    elif steps_state == "unsure":
+        verdict = "unsure"
+    else:
+        verdict = "pass"
+
+    return {
+        "verdict": verdict,
+        "verified": verdict == "pass",
+        "steps_state": steps_state,
+        "n_steps": n,
+        "model_overall_ignored": ignored,
+        "reasons": reasons,
+    }
+

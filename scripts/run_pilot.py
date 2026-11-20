@@ -28,6 +28,7 @@ from common import (  # noqa: E402
     VERIFIED_DIR,
     CostTracker,
     append_jsonl,
+    compute_script_verdict,
     extract_json_object,
     get_api_key,
     is_peak,
@@ -43,6 +44,7 @@ from common import (  # noqa: E402
     within_tol,
     write_jsonl,
 )
+from strict_check import strict_check  # noqa: E402
 
 CONCURRENCY = 10
 GEN_MAX_TOKENS = 800
@@ -541,9 +543,7 @@ def assemble_record(seed, model, gen_obj, judge_obj, latency_gen, latency_judge)
         netlist = str(netlist)
     py_status, py_notes = numeric_checks(seed, answer + "\n" + expl)
     sp_status, sp_notes = spice_check(seed, netlist, answer + "\n" + expl)
-    verdict = str((judge_obj or {}).get("verdict") or "unsure").lower()
-    if verdict not in {"pass", "fail", "unsure"}:
-        verdict = "unsure"
+    # Model overall verdict is ignored; the script decides pass/fail.
     fab = bool((judge_obj or {}).get("fabrication", False))
     # automatic fabrication: citations not in source
     cites = re.findall(r"97\.\d+[a-z]?", answer + expl)
@@ -554,7 +554,27 @@ def assemble_record(seed, model, gen_obj, judge_obj, latency_gen, latency_judge)
             if "97." + c.split(".", 1)[-1] not in src.replace("47 CFR ", ""):
                 fab = True
     agrees = gold_agrees(seed, answer, expl)
-    verified = (py_status != "fail") and (sp_status != "fail") and (verdict != "fail")
+    strict = strict_check(seed, answer, expl)
+    recompute_fail = (
+        (not agrees)
+        or bool(strict.get("explanation_error"))
+        or bool(strict.get("final_error"))
+        or py_status == "fail"
+        or sp_status == "fail"
+    )
+    reasons = []
+    if not agrees:
+        reasons.append("gold_match failed")
+    reasons.extend(strict.get("failed_reasons") or [])
+    if py_status == "fail":
+        reasons.extend(list(py_notes or []) + ["python numeric fail"])
+    if sp_status == "fail":
+        reasons.append(sp_notes or "spice fail")
+    computed = compute_script_verdict(
+        judge_obj, recompute_fail=recompute_fail, recompute_reasons=reasons
+    )
+    verdict = computed["verdict"]
+    verified = computed["verified"]
     return {
         "id": f"{seed['id']}-{MODEL_SHORT[model]}",
         "seed_id": seed["id"],
@@ -571,6 +591,12 @@ def assemble_record(seed, model, gen_obj, judge_obj, latency_gen, latency_judge)
         "verdicts": {
             "cross_model": verdict,
             "cross_model_by": CROSS_OF[model],
+            "verdict_source": "script",
+            "model_overall_ignored": computed["model_overall_ignored"],
+            "steps_state": computed["steps_state"],
+            "script_reasons": computed["reasons"],
+            "strict_explanation_error": strict["explanation_error"],
+            "strict_failed_reasons": strict.get("failed_reasons") or [],
             "python": py_status,
             "spice": sp_status,
             "gold_match": agrees,

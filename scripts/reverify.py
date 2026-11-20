@@ -29,10 +29,15 @@ def main() -> int:
             "explanation": r.get("explanation"),
             "netlist": r.get("netlist"),
         }
+        v = r.get("verdicts") or {}
         dummy_judge = {
-            "verdict": r.get("verdicts", {}).get("cross_model", "unsure"),
-            "fabrication": r.get("verdicts", {}).get("fabrication", False),
-            "notes": r.get("verdicts", {}).get("notes", ""),
+            # Overall model verdict is ignored by assemble_record; steps are authoritative.
+            "verdict": v.get("model_overall_ignored", {}).get("verdict") if isinstance(v.get("model_overall_ignored"), dict) else v.get("cross_model", "unsure"),
+            "fabrication": v.get("fabrication", False),
+            "notes": v.get("notes", ""),
+            "steps": v.get("judge_steps") or v.get("steps") or [],
+            "final_correct": v.get("judge_final_correct"),
+            "explanation_error": v.get("judge_explanation_error"),
         }
         new = assemble_record(
             seed,

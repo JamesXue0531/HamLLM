@@ -147,3 +147,25 @@ Token 用量 / token usage:
 - `cn-miit67-miit67-repeater-flash-closed` (closed, china): gold_match=False strict_expl_err=False judge=pass judge_expl_err=False
   - A: 业余中继台属于业余无线电台的一种，其设置须经无线电管理机构批准并取得电台执照；使用者须持有相应操作技术能力证明（操作证书）；中继台应按规定标明呼号、发射功率、频率等参数，不得用于非业余业务或牟利，并应遵守频率使用和干扰保护的相关规定。
   - strict: (none)
+
+## 规则 (b) 离线重算 / Rule (b) offline rescore
+
+**时间 Time：** 2026-11-20，约 16:20 America/New_York。无 API 调用。No API calls.
+**方法 Method：** `compute_script_verdict` 只根据评委逐步 `pass|fail`、Python/严格重算（含单位与数量级）以及金标准是否匹配计算总分，**忽略**模型写的总判。
+**Method:** `compute_script_verdict` uses only per-step judge results, Python/strict recomputation (including unit and magnitude), and gold-match. It **ignores** any overall verdict the model wrote.
+
+对第二轮已有 250 条（200 开卷 + 50 闭卷）本地重算后：
+After rescoring the existing 250 Round-2 records (200 open-book + 50 closed-book):
+
+- **总分 `cross_model` 变更 7 条**（开卷 1，闭卷 6）。**7 `cross_model` changes** (1 open, 6 closed).
+- **`verified` 变更 4 条**（开卷 1，闭卷 3）。**4 `verified` changes** (1 open, 3 closed).
+- 开卷 verified 194 → 193；闭卷 31 → 30。Open-book verified 194 → 193; closed-book 31 → 30.
+
+变更摘要 / What changed:
+
+- `ckt-bias-17-flash-closed`：模型总判 fail，但 9 步全是 pass 且重算通过 → 脚本 **pass**（这正是规则 (b) 要修的不一致）。Model overall fail, but all 9 steps pass and recomputation is clean → script **pass**.
+- `ckt-oscillator-04-flash-open`、`ckt-lc_filter-08-flash-closed`、`ckt-lc_filter-16-flash-closed`：模型总判 pass，但有一步 fail → 脚本 **fail**。
+- `cn-cracB-MC1-0089`、`cn-miit67-miit67-class-a`、`cn-miit67-miit67-repeater`（闭卷）：逐步全过，但金标准不匹配 → 脚本 **fail**（`verified` 本来就是 false）。Steps passed but gold_match failed → script **fail** (`verified` was already false).
+
+测试：原 18 项 + 5 项规则 (b) 回归（含“逐步全过但模型判 fail”“VBE 0.45 V”“1000× 单位错误”“禁止网络”）全部通过，共 23。无 DeepSeek 调用。
+Tests: the original 18 plus 5 rule-(b) regressions (inconsistent overall verdicts, the 0.45 V VBE error, a 1000× unit error, and a no-network guard) all pass, 23 total. No DeepSeek calls.

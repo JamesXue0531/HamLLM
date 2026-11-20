@@ -8,8 +8,8 @@ A ham-radio-only language-model corpus pilot (CPT → SFT → DPO; planned base 
 
 1. **先有正确答案，再写讲解。** 金标准只来自官方题库答案、正式法规，或 Python / ngspice 计算结果。模型不得自行发明问答。
    **Known-correct answers first.** Gold comes only from an official pool key, enacted regulation, or a Python / ngspice result. The model must not invent Q+A.
-2. **评委只打逐步分，总分由脚本计算。** 模型输出每一步的 pass/fail 与原因，不再写总判（由程序专家在后续 PR 中落地）。
-   **The script computes the final verdict** from per-step pass/fail + reason. The model must not write an overall verdict (程序专家 will implement this in a follow-up PR).
+2. **评委只打逐步分，总分由脚本计算。** 模型输出每一步的 pass/fail 与原因，不再写总判（已在 `compute_script_verdict` 中落地）。
+   **The script computes the final verdict** from per-step pass/fail + reason. The model must not write an overall verdict (implemented in `compute_script_verdict`).
 
 ## 第二轮摘要 / Round-2 snapshot
 
