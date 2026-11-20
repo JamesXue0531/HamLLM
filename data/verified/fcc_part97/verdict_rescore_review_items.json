@@ -1,0 +1,411 @@
+{
+  "reason": "offline rescore after strict_check chain-split, auto 97.xxx citation check, and audit_reasons on every record",
+  "n_changed": 15,
+  "by_tag": {
+    "strict_check_cleared": 15
+  },
+  "by_mode_pool_tag": {
+    "open:technician:strict_check_cleared": 4,
+    "open:general:strict_check_cleared": 2,
+    "open:extra:strict_check_cleared": 3,
+    "open:part97:strict_check_cleared": 6
+  },
+  "n_missing_audit_reasons": 0,
+  "prior_gold_match_restore": {
+    "commit": "9024f2af5ef7ee886a87529a463439e921670150",
+    "n_changed": 13,
+    "note": "Those 13 already failed after the gold-match restore and are not counted again here."
+  },
+  "changed": [
+    {
+      "id": "fcc-tech-T3B10-flash-open",
+      "mode": "open",
+      "pool": "technician",
+      "type": "exam",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-tech-T4B10-flash-open",
+      "mode": "open",
+      "pool": "technician",
+      "type": "exam",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-tech-T5D05-flash-open",
+      "mode": "open",
+      "pool": "technician",
+      "type": "exam",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-tech-T6A10-flash-open",
+      "mode": "open",
+      "pool": "technician",
+      "type": "exam",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-general-G5C08-flash-open",
+      "mode": "open",
+      "pool": "general",
+      "type": "exam",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-general-G8B06-flash-open",
+      "mode": "open",
+      "pool": "general",
+      "type": "exam",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-extra-E1B02-flash-open",
+      "mode": "open",
+      "pool": "extra",
+      "type": "exam",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-extra-E1C01-flash-open",
+      "mode": "open",
+      "pool": "extra",
+      "type": "exam",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-extra-E4C06-flash-open",
+      "mode": "open",
+      "pool": "extra",
+      "type": "exam",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-part97-97.3-b-c-4-flash-open",
+      "mode": "open",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-part97-97.207-a-g-flash-open",
+      "mode": "open",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-part97-97.209-flash-open",
+      "mode": "open",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-part97-97.211-flash-open",
+      "mode": "open",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-part97-97.317-flash-open",
+      "mode": "open",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    },
+    {
+      "id": "fcc-part97-97.509-a-h-flash-open",
+      "mode": "open",
+      "pool": "part97",
+      "type": "regulation",
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "old_verified": false,
+      "new_verified": true,
+      "tags": [
+        "strict_check_cleared"
+      ],
+      "gold_match": true,
+      "fabrication": false,
+      "fabricated_citations": [],
+      "strict_error": false,
+      "audit_reasons": [
+        "gold_match ok",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ],
+      "script_reasons": []
+    }
+  ]
+}

@@ -22,6 +22,7 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (  # noqa: E402
+    fabricated_part97_citations,
     API_BASE,
     LOG_DIR,
     RESULTS_PATH,
@@ -167,30 +168,57 @@ def assemble(seed: dict, gen: dict, judge: dict | None, mode: str,
     answer = str(gen.get("answer") or "")
     expl = str(gen.get("explanation") or "")
     strict = strict_check(seed, answer, expl)
-    fab = bool((judge or {}).get("fabrication", False))
     judge_expl_err = bool((judge or {}).get("explanation_error", False))
     steps = (judge or {}).get("steps") or []
     agrees = gold_agrees(seed, answer, expl)
     py, py_notes = numeric_checks(seed, answer + "\n" + expl)
+    fake_cites = fabricated_part97_citations(
+        seed, answer, expl, str(gen.get("question") or "")
+    )
+    fab = bool((judge or {}).get("fabrication", False)) or bool(fake_cites)
     reasons = []
+    audit_reasons: list[str] = []
     recompute_fail = (
         bool(strict.get("explanation_error"))
         or bool(strict.get("final_error"))
         or py == "fail"
     )
     # Official gold / official rule text is authoritative for every seed type.
-    # A mismatch must fail the record (James did not approve a regulation exception).
-    if not agrees:
+    if agrees:
+        audit_reasons.append("gold_match ok")
+    else:
         recompute_fail = True
         reasons.append("gold_match failed")
-    reasons.extend(strict.get("failed_reasons") or [])
+        audit_reasons.append("gold_match failed")
+    if fake_cites:
+        reasons.append("fabricated 97.xxx citations: " + ", ".join(fake_cites))
+        audit_reasons.append("fabricated 97.xxx citations: " + ", ".join(fake_cites))
+    else:
+        audit_reasons.append("no fabricated 97.xxx citations")
+    if strict.get("failed_reasons"):
+        reasons.extend(strict.get("failed_reasons") or [])
+        audit_reasons.extend(strict.get("failed_reasons") or [])
+    else:
+        audit_reasons.append("strict_check ok")
     if py == "fail":
-        reasons.extend(list(py_notes or []) + ["python numeric fail"])
+        notes = list(py_notes or []) + ["python numeric fail"]
+        reasons.extend(notes)
+        audit_reasons.extend(notes)
+    else:
+        audit_reasons.append(f"python={py}")
+    if judge_error:
+        audit_reasons.append(f"judge_error: {judge_error}")
     computed = compute_script_verdict(
         judge, recompute_fail=recompute_fail, recompute_reasons=reasons, fabrication=fab
     )
     verdict = computed["verdict"]
     verified = computed["verified"]
+    # A saved judge error means the step list may be incomplete; do not verify a pass.
+    if judge_error and verdict == "pass":
+        verdict = "unsure"
+        verified = False
+    audit_reasons.append(f"steps_state={computed['steps_state']}")
+    audit_reasons.append(f"script_verdict={verdict}")
     return {
         "id": f"{seed['id']}-flash-{mode}",
         "seed_id": seed["id"],
@@ -216,6 +244,8 @@ def assemble(seed: dict, gen: dict, judge: dict | None, mode: str,
             "model_overall_ignored": computed["model_overall_ignored"],
             "steps_state": computed["steps_state"],
             "script_reasons": computed["reasons"],
+            "audit_reasons": audit_reasons,
+            "fabricated_citations": fake_cites,
             "judge_final_correct": (judge or {}).get("final_correct"),
             "judge_explanation_error": judge_expl_err,
             "judge_steps": steps,

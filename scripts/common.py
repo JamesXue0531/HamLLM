@@ -390,6 +390,51 @@ def si_farad(C: float) -> str:
     return f"{C*1e12:.4g} pF"
 
 
+
+_PART97_CITE_RE = re.compile(r"\b97\.\d+[a-z]?\b", re.I)
+
+
+def _normalize_part97_haystack(text: str) -> str:
+    """Lowercase official text and drop punctuation so 97.113(a) matches 97.113a."""
+    s = (text or "").lower().replace("§", " ")
+    s = s.replace("47 cfr", " ")
+    s = re.sub(r"[()\[\],;:]", " ", s)
+    return re.sub(r"\s+", " ", s)
+
+
+def cited_part97_sections(text: str) -> list[str]:
+    seen: list[str] = []
+    for m in _PART97_CITE_RE.finditer(text or ""):
+        c = m.group(0)
+        if c not in seen:
+            seen.append(c)
+    return seen
+
+
+def _citation_in_source(cite: str, haystack: str) -> bool:
+    # Do not treat 97.3 as present just because 97.301 appears.
+    return re.search(rf"(?<![\d.]){re.escape(cite.lower())}(?!\d)", haystack) is not None
+
+
+def fabricated_part97_citations(seed: dict, *texts: str) -> list[str]:
+    """Return 97.xxx citations in the texts that do not appear in the seed source."""
+    haystack = _normalize_part97_haystack(
+        " ".join(
+            [
+                str(seed.get("source_text") or ""),
+                str(seed.get("gold_answer") or ""),
+                str(seed.get("heading") or ""),
+                str(seed.get("source_id") or ""),
+            ]
+        )
+    )
+    missing: list[str] = []
+    for c in cited_part97_sections(" ".join(str(x or "") for x in texts)):
+        if not _citation_in_source(c, haystack):
+            missing.append(c)
+    return missing
+
+
 def judge_step_list(judge: dict | None) -> list[dict]:
     """Per-step objects only; ignore overall model fields."""
     steps = (judge or {}).get("steps") or []

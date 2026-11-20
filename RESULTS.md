@@ -189,11 +189,11 @@ Source URLs are recorded in the manifest (NCVEC pool pages and eCFR Title 47 as 
 
 | 题库 Pool | 已跑 Attempted | 通过 Verified | 不确定 Unsure | 失败 Fail |
 | --- | ---: | ---: | ---: | ---: |
-| technician | 409 | 402 | 0 | 7 |
-| general | 423 | 414 | 0 | 9 |
-| extra | 599 | 589 | 0 | 10 |
-| part97 | 90 | 81 | 0 | 9 |
-| **合计 Total** | **1521** | **1486** | **0** | **35** |
+| technician | 409 | 406 | 0 | 3 |
+| general | 423 | 416 | 0 | 7 |
+| extra | 599 | 592 | 0 | 7 |
+| part97 | 90 | 87 | 0 | 3 |
+| **合计 Total** | **1521** | **1501** | **0** | **20** |
 
 **闭卷抽检（金标准对生成模型隐藏）Closed-book holdout (gold withheld):**
 
@@ -205,16 +205,24 @@ Source URLs are recorded in the manifest (NCVEC pool pages and eCFR Title 47 as 
 | part97 | 20 | 5 | 0 | 15 |
 | **合计 Total** | **80** | **60** | **0** | **20** |
 
-**错误类型 Error types（离线重判后 After offline rescore）：**
-- 开卷 35 条失败（可并存）。闭卷 20 条失败。Open 35 fails; closed 20 fails.
-- `verdict:fabrication`: 2（均在闭卷 Part 97）
+**错误类型 Error types（离线重判后 After offline rescores）：**
+- 开卷 20 条失败；闭卷 20 条失败。Open 20 fails; closed 20 fails.
+- `verdict:fabrication`: 3（2 条原评委标记的闭卷 Part 97，外加 1 条脚本自动查出的假条款号 `97.301`，该条先前已因金标准失败）
 - `verdict:gold_match_failed`: 20
-- `verdict:strict_explanation_error`: 26（部分可能是法规文本中的频段数字被 `strict_check` 误连；本次重判**未**改 `strict_check`）
-- 生成 JSON 失败 0；评委空/错误 0；`unsure` 0。No generate JSON errors, no empty/failed judges, no unsure records.
+- `verdict:strict_explanation_error`: 11（真实算术/单位问题保留，如 VBE 0.45 V、1000× 数量级；法规频段/并列数字误连已修）
+- 生成 JSON 失败 0；评委空/错误 0；`unsure` 0。每条记录都有 `audit_reasons`（含通过的记录）。No generate JSON errors, no empty/failed judges, no unsure records. Every record, including passes, stores `audit_reasons`.
 
-**金标准规则恢复 / Gold-match rule restored（离线，未再调 API / offline, no new API calls）：**
-`run_fcc_part97.assemble` 曾把法规题与官方正文不符只记日志、不判失败；James 未批准该例外。已恢复：金标准/官方正文不匹配必须 `fail` 且 `verified=False`。按此规则离线重判后，**因该恢复而改变的记录 13 条**（开卷 Part 97：3；闭卷 Part 97：10），全部由 `pass`/`verified` 改为 `fail`。与 `strict_check` 数字误伤修复分开统计：本次**未改** `strict_check`，因此 “other / strict_check” 变化为 **0**。清单见 `data/verified/fcc_part97/verdict_rescore_gold_match.json`。
-A regulation exception that only logged official-text mismatches has been removed. Offline rescore changed **13** records due to this restore (open Part 97: 3; closed Part 97: 10). The strict_check numeric-false-positive fix is counted separately and was **not** applied in this rescore (0 other changes).
+**离线重判 1 — 金标准规则恢复 / Offline rescore 1 — gold-match rule restored（commit `9024f2a`）：**
+法规题与官方正文不符曾只记日志、不判失败；James 未批准。已恢复为必须 `fail`。**因此改变 13 条**（开卷 Part 97 3；闭卷 Part 97 10），全部 `pass`→`fail`。当时未改 `strict_check`。清单：`verdict_rescore_gold_match.json`。
+Restored official-text mismatch to fail. **13 records** changed (open Part 97: 3; closed Part 97: 10).
+
+**离线重判 2 — 评审其余必须项 / Offline rescore 2 — remaining review items（本提交 / this commit）：**
+1. 修正 `strict_check`：并列等式、`, and`、频段宽度换算不再被当成同一条方程；VBE 0.45 V 与 1000× 单位错误仍会抓住。**因此改变 15 条**（全部开卷 `fail`→`pass`）：Technician 4、General 2、Extra 3、Part 97 6。闭卷 0。与上面 13 条金标准变化分开计。
+2. 恢复自动假条款号检查（`fabricated_part97_citations` in `common.py`）。判定变化 0 条；另有 1 条已失败的闭卷记录 `fcc-part97-97.305-a-v-flash-closed` 被标上不在原文中的 `97.301`。
+3. 每条记录（包括通过的）写入 `audit_reasons`。
+4. 离线测试覆盖：法规金标准不符、假条款 `97.999z`、`judge_error`→`unsure`、`pick_closed_seeds`、紧邻 “Question Deleted” 的 NCVEC 解析。
+清单：`data/verified/fcc_part97/verdict_rescore_review_items.json`。未再调用 API。
+strict_check false positives from joined claims / band-width conversions: **15 records** flipped fail→pass (open only). Citation auto-check: 0 verdict changes, 1 extra flag on an already-failed record. Audit reasons stored on every record.
 
 **账单说明 Billing note：** token 估算按缓存未命中非高峰标价（flash ¥1.7007 + v4-pro ¥6.6711 = ¥8.3718）。实际输入中约 359,552 / 1,112,344 tokens 为缓存命中，故钱包扣款更低（跑后即查 ¥4.88）。若稍后结算变动，以钱包为准。The token estimate assumes cache-miss off-peak rates; about 32% of input tokens were cache hits, so the wallet debit is lower. If the balance later settles, trust the wallet.
 

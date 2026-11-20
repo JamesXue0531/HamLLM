@@ -40,7 +40,14 @@ def _strip_trailing_words(expr: str) -> str:
     s = expr.strip().strip(".,;:。；，")
     # cut off trailing clauses that start with and/or/we/then/so
     s = re.split(r"\s+(?:and|or|we|then|so|which|that|with|for|gives?|get)\b", s, maxsplit=1, flags=re.I)[0]
-    return s.strip().strip(".,;:。；，")
+    # leading filler in parentheticals: "(width 146 - 144"
+    s = re.sub(r"^(?:width|of|is|be)\s+", "", s, flags=re.I)
+    s = s.strip().strip(".,;:。；，")
+    # Drop leftover closing parens from a split like "20 MHz)", but keep
+    # balanced ones in "1/(2*pi*sqrt(L*C))".
+    while s.endswith(")") and s.count(")") > s.count("("):
+        s = s[:-1].rstrip().strip(".,;:。；，")
+    return s
 
 
 def normalize_math(expr: str) -> str:
@@ -209,13 +216,24 @@ def check_equality_chain(sentence: str) -> list[StepResult]:
     is two chains, not one.
     """
     results: list[StepResult] = []
-    # New chain at "and <var> =" / "we get <var> =" / "gives <var> ="
+    # New chain at "and <var> =" / "we get <var> =" / "gives <var> =".
+    # Allow a few words before the equals so "and minimum age = 18"
+    # is not glued to "team size = 3".
     text = re.sub(
-        r"\s*(?:,\s*)?(?:and|we get|we have|gives?|then|so|therefore|hence)\s+(?=[A-Za-z][A-Za-z0-9_]*\s*[≈=])",
+        r"\s*(?:,\s*)?(?:and|we get|we have|gives?|then|so|therefore|hence)\s+"
+        r"(?=(?:[A-Za-z][A-Za-z0-9_]*\s+){0,4}[A-Za-z][A-Za-z0-9_]*\s*[≈=])",
         "\n",
         sentence,
         flags=re.I,
     )
+    # A new numeric claim after ", and" / "; and" / ", if" (no required variable):
+    # "1/1.64 ≈ 0.6098, and 1.64 × 0.6098 ≈ 1" and
+    # "min(...) = 1.0 kW, and if full output is 2.0 kW, ... = 1.5 kW".
+    text = re.sub(r"\s*[,;，；]\s*(?:and\s+)?if\s+", "\n", text, flags=re.I)
+    text = re.sub(r"\s*[,;，；]\s+and\s+", "\n", text, flags=re.I)
+    # New band/clause after a closed parenthesis: "0.02 GHz = 20 MHz), 10.45-10.50 GHz ..."
+    # must not become one equality chain (20 MHz vs 0.05 GHz).
+    text = re.sub(r"\)\s*[,;，；]\s*", ")\n", text)
     # Also start a new chain after a comma/semicolon before a new variable assignment:
     # "Vb = 1.90 V, Ve = 1.22 V" and "C = 100e-12 F, LC = 10e-6 * 100e-12".
     text = re.sub(

@@ -8,8 +8,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from common import load_jsonl
-from run_fcc_part97 import assemble
+from run_fcc_part97 import N_CLOSED, assemble, pick_closed_seeds, pool_of
+from common import fabricated_part97_citations, load_jsonl
 
 PASS_STEPS = [
     {"step": "covers the rule", "verdict": "pass", "reason": "ok"},
@@ -109,3 +109,92 @@ def test_ondisk_regulation_mismatch_is_not_verified():
                 assert rec.get("verified") is False
                 assert rec["verdicts"]["cross_model"] == "fail"
     assert n >= 13
+
+
+def test_fake_citation_97_999z_fails():
+    gen = {
+        "question": "What does 47 CFR 97.1 require?",
+        "answer": REG_SEED["gold_answer"],
+        "explanation": "This follows 47 CFR 97.999z, which is not in the official text.",
+    }
+    out = assemble(REG_SEED, gen, {"fabrication": False, "steps": PASS_STEPS}, "open", 0, 0)
+    assert "97.999z" in " ".join(fabricated_part97_citations(REG_SEED, gen["explanation"])) or any(
+        "97.999" in c for c in (out["verdicts"].get("fabricated_citations") or [])
+    )
+    assert out["verdicts"]["fabrication"] is True
+    assert out["verified"] is False
+    assert out["verdicts"]["cross_model"] == "fail"
+
+
+def test_real_citation_in_official_text_is_not_fabrication():
+    gen = {
+        "question": "What does 47 CFR 97.1 require?",
+        "answer": REG_SEED["gold_answer"],
+        "explanation": "As 47 CFR 97.1 states: " + REG_SEED["gold_answer"],
+    }
+    out = assemble(REG_SEED, gen, {"fabrication": False, "steps": PASS_STEPS}, "open", 0, 0)
+    assert out["verdicts"].get("fabricated_citations") == []
+    assert out["verdicts"]["fabrication"] is False
+    assert out["verified"] is True
+
+
+def test_judge_error_makes_otherwise_passing_record_unsure():
+    gen = {
+        "question": "What is the basis and purpose of Part 97?",
+        "answer": REG_SEED["gold_answer"],
+        "explanation": "As the official text states: " + REG_SEED["gold_answer"],
+    }
+    out = assemble(
+        REG_SEED, gen, {"fabrication": False, "steps": PASS_STEPS}, "open", 0, 0,
+        judge_error="json: truncated",
+    )
+    assert out["verified"] is False
+    assert out["verdicts"]["cross_model"] == "unsure"
+    assert any("judge_error" in r for r in out["verdicts"]["audit_reasons"])
+
+
+def test_judge_error_does_not_override_a_hard_fail():
+    gen = {
+        "question": "What does 47 CFR 97.1 do?",
+        "answer": "It sets advertising rates for commercial broadcast stations.",
+        "explanation": "Part 97 is a commercial broadcasting tariff schedule.",
+    }
+    out = assemble(
+        REG_SEED, gen, {"fabrication": False, "steps": PASS_STEPS}, "open", 0, 0,
+        judge_error="json: truncated",
+    )
+    assert out["verified"] is False
+    assert out["verdicts"]["cross_model"] == "fail"
+
+
+def test_passing_record_stores_audit_reasons():
+    gold = REG_SEED["gold_answer"]
+    gen = {
+        "question": "What is the basis and purpose of Part 97?",
+        "answer": gold,
+        "explanation": "As the official text states: " + gold,
+    }
+    out = assemble(REG_SEED, gen, {"fabrication": False, "steps": PASS_STEPS}, "open", 0, 0)
+    assert out["verified"] is True
+    audit = out["verdicts"].get("audit_reasons") or []
+    assert audit, "passing records must still store audit reasons"
+    assert any("gold_match ok" in r for r in audit)
+    assert any("no fabricated" in r for r in audit)
+    assert any("strict_check ok" in r for r in audit)
+
+
+def test_pick_closed_seeds_mix_is_deterministic():
+    root = Path(__file__).resolve().parents[1]
+    seeds = load_jsonl(root / "data" / "seeds" / "fcc_part97.jsonl")
+    a = pick_closed_seeds(seeds, N_CLOSED)
+    b = pick_closed_seeds(seeds, N_CLOSED)
+    assert [s["id"] for s in a] == [s["id"] for s in b]
+    assert len(a) == N_CLOSED
+    assert len({s["id"] for s in a}) == N_CLOSED
+    counts = {}
+    for s in a:
+        counts[pool_of(s)] = counts.get(pool_of(s), 0) + 1
+    assert counts.get("extra") == 30
+    assert counts.get("part97") == 20
+    assert counts.get("general") == 15
+    assert counts.get("technician") == 15

@@ -16,6 +16,7 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (  # noqa: E402
+    fabricated_part97_citations,
     API_BASE,
     CAP_CNY,
     CNY_PER_USD,
@@ -545,14 +546,9 @@ def assemble_record(seed, model, gen_obj, judge_obj, latency_gen, latency_judge)
     sp_status, sp_notes = spice_check(seed, netlist, answer + "\n" + expl)
     # Model overall verdict is ignored; the script decides pass/fail.
     fab = bool((judge_obj or {}).get("fabrication", False))
-    # automatic fabrication: citations not in source
-    cites = re.findall(r"97\.\d+[a-z]?", answer + expl)
-    src = (seed.get("source_text") or "") + (seed.get("gold_answer") or "")
-    for c in cites:
-        if c not in src and f"97.{c.split('.',1)[-1]}" not in src:
-            # allow 97.xxx if source mentions Part 97 generally? still flag if exact subsection missing
-            if "97." + c.split(".", 1)[-1] not in src.replace("47 CFR ", ""):
-                fab = True
+    fake_cites = fabricated_part97_citations(seed, answer, expl, question)
+    if fake_cites:
+        fab = True
     agrees = gold_agrees(seed, answer, expl)
     strict = strict_check(seed, answer, expl)
     recompute_fail = (

@@ -110,3 +110,17 @@ Items 1-4, 6 and 7 from Round 1 are fixed. Independently checked: `None`, a non-
 
 数据重判可以离线做，不花钱：修完以后用存下的原始返回重算判定。
 Rescoring is offline and free: after the fixes, recompute verdicts from the stored raw judge outputs.
+
+
+### 修复说明 / Response（2026-11-20，America/New_York，离线 / offline，无 API）
+
+已在 `data/fcc-part97` 完成第 1 轮必须项，不改评审分数。Must-fix items below are addressed on this branch; reviewer scores are left unchanged.
+
+1. **金标准（已在 `9024f2a` 恢复）。** 法规题与官方正文不符现在判 `fail`，`verified=False`。离线重判 **13** 条改变（开卷 Part 97 3，闭卷 Part 97 10）。Gold-match fail was restored earlier; 13 records changed.
+2. **自动假条款号检查已恢复。** `fabricated_part97_citations` 放在 `common.py`，`run_fcc_part97.py` 与 `run_pilot.py` 共用。边界匹配避免 `97.3` 误命中 `97.301`。本次重判没有因此改判定；1 条已失败记录被标上 `97.301`。The automatic 97.xxx check is shared in `common.py`.
+3. **审计原因现在每条都存。** 通过的记录也有 `verdicts.audit_reasons`（金标准、条款号、strict_check、评委步骤状态）。Passing records now keep `audit_reasons`.
+4. **测试。** `tests/test_fcc_gold_match.py`、`tests/test_parse_ncvec.py`、以及 `strict_check` 的频段/并列等式回归。覆盖：法规原文不符、`97.999z`、`judge_error`→`unsure`（硬失败仍为 fail）、`pick_closed_seeds` 组成、紧邻 “Question Deleted” 的题。
+
+另外按本轮要求修了 **`strict_check` 法规频段/并列数字误伤**（评审意见中提到、上次提交未改）：`15` 条由 fail 改 pass，与金标准那 13 条分开计。VBE 0.45 V 与 1000× 单位错误的回归测试仍通过。
+
+建议项 5–6（合并三份 `assemble`、拆报表模块）本轮未做，不阻塞。Should-fix items 5–6 are not in this commit.

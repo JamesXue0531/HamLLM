@@ -101,3 +101,46 @@ def test_ellipsis_scientific_notation():
     steps = check_equality_chain("sqrt(7.03401358e-17) = 8.386899...e-9 s.")
     assert steps
     assert all(s.ok for s in steps), [s.reason for s in steps if not s.ok]
+
+
+def test_reciprocal_clause_after_comma_and_is_new_chain():
+    sent = "These are reciprocal operations: 1 / 1.64 ≈ 0.6098, and 1.64 × 0.6098 ≈ 1.000."
+    steps = check_equality_chain(sent)
+    assert steps
+    assert all(s.ok for s in steps), [s.reason for s in steps if not s.ok]
+
+
+def test_frequency_band_width_conversions_are_separate_chains():
+    sent = (
+        "144-146 MHz (width 146 - 144 = 2 MHz), 2400-2450 MHz (width 2450 - 2400 = 50 MHz), "
+        "5.83-5.85 GHz (width 5.85 - 5.83 = 0.02 GHz = 20 MHz), "
+        "10.45-10.50 GHz (width 10.50 - 10.45 = 0.05 GHz = 50 MHz)."
+    )
+    steps = check_equality_chain(sent)
+    failed = [s for s in steps if s.ok is False]
+    assert not failed, [(s.text, s.reason) for s in failed]
+    # The GHz-to-MHz conversions must still be checked (0.02 GHz = 20 MHz, etc.).
+    assert any(s.ok for s in steps)
+
+
+def test_two_min_examples_after_and_if_are_separate_chains():
+    sent = (
+        "if full output is 1.0 kW, the test level is min(1.5 kW, 1.0 kW) = 1.0 kW, "
+        "and if full output is 2.0 kW, the test level is min(1.5 kW, 2.0 kW) = 1.5 kW."
+    )
+    steps = check_equality_chain(sent)
+    failed = [s for s in steps if s.ok is False]
+    assert not failed, [(s.text, s.reason) for s in failed]
+
+
+def test_team_size_and_minimum_age_are_not_one_chain():
+    sent = "The numeric substitutions are simply team size = 3 and minimum age = 18."
+    steps = check_equality_chain(sent)
+    failed = [s for s in steps if s.ok is False]
+    assert not failed, [(s.text, s.reason) for s in failed]
+
+
+def test_real_arithmetic_error_still_fails():
+    sent = "12 / 3 = 5."
+    steps = check_equality_chain(sent)
+    assert any(s.ok is False for s in steps)

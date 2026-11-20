@@ -1,5 +1,5 @@
 {
-  "time_utc": "2026-11-20T22:02:22.228495+00:00",
+  "time_utc": "2026-11-20T22:09:08.294280+00:00",
   "branch_intent": "data/fcc-part97",
   "n_seeds": 1521,
   "n_closed": 80,
@@ -12,27 +12,27 @@
   "open_by_pool": {
     "technician": {
       "attempted": 409,
-      "verified": 402,
+      "verified": 406,
       "unsure": 0,
-      "fail": 7
+      "fail": 3
     },
     "general": {
       "attempted": 423,
-      "verified": 414,
+      "verified": 416,
       "unsure": 0,
-      "fail": 9
+      "fail": 7
     },
     "extra": {
       "attempted": 599,
-      "verified": 589,
+      "verified": 592,
       "unsure": 0,
-      "fail": 10
+      "fail": 7
     },
     "part97": {
       "attempted": 90,
-      "verified": 81,
+      "verified": 87,
       "unsure": 0,
-      "fail": 9
+      "fail": 3
     }
   },
   "closed_by_pool": {
@@ -68,9 +68,9 @@
     "technician": 15
   },
   "error_types": {
-    "verdict:strict_explanation_error": 26,
     "verdict:gold_match_failed": 20,
-    "verdict:fabrication": 2
+    "verdict:strict_explanation_error": 11,
+    "verdict:fabrication": 3
   },
   "cost": {
     "cap_cny": 25.0,
@@ -113,15 +113,23 @@
     "cost": "/workspace/hamllm/data/verified/fcc_part97/cost.json",
     "log": "/workspace/hamllm/logs/fcc_part97.log"
   },
-  "gold_match_rescore": {
-    "n_changed": 13,
-    "n_changed_due_to_gold_match": 13,
-    "n_changed_due_to_other": 0,
-    "by_mode_pool": {
-      "open:part97": 3,
-      "closed:part97": 10
+  "rescores": {
+    "gold_match_restore": {
+      "commit": "9024f2a",
+      "n_changed": 13
     },
-    "strict_check_changed": false,
-    "report_path": "/workspace/hamllm/data/verified/fcc_part97/verdict_rescore_gold_match.json"
+    "review_items_strict_citation_audit": {
+      "n_changed": 15,
+      "by_tag": {
+        "strict_check_cleared": 15
+      },
+      "by_mode_pool_tag": {
+        "open:technician:strict_check_cleared": 4,
+        "open:general:strict_check_cleared": 2,
+        "open:extra:strict_check_cleared": 3,
+        "open:part97:strict_check_cleared": 6
+      },
+      "report": "/workspace/hamllm/data/verified/fcc_part97/verdict_rescore_review_items.json"
+    }
   }
 }
