@@ -176,3 +176,45 @@ Non-blocking: frequency-unit citation false positive is fixed; the file split wa
 
 这是第 3 轮（最后一轮）的修复说明。This is the round-3 (final) response.
 
+
+## 第 3 轮（最后一轮）/ Round 3 (final) — `8407884..83979d3`（2026-11-20，America/New_York）
+
+**结论 Verdict：不通过，三轮已用完，交 James 决定 / Not approved; 3 rounds used, escalated to James**
+
+| 项目 Criterion | 分数 Score |
+|---|---|
+| 正确性 Correctness | 6 |
+| 边界与错误处理 Edge cases & error handling | 7 |
+| 安全 Security | 9 |
+| 可读性与命名 Readability & naming | 8 |
+| 测试覆盖 Test coverage | 7 |
+| 性能 Performance | 9 |
+
+第 2 轮那一项已经修好：三个脚本都改为调用 `common.score_record`，`test_assemble_parity.py` 16 条全绿。全部测试 96 条通过、2 条 xfail。`97.5 MHz` 不再被当成条款号。
+The round-2 item is fixed: all three scripts call `common.score_record`, parity 16/16, full suite 96 pass / 2 xfail, and `97.5 MHz` is no longer treated as a citation.
+
+### 阻塞问题 / Blocking
+
+1. **`wording_only` 通过实际上只靠评委，而闭卷评委会放过真矛盾（`common.py` 中 `score_record` 的法规分支，约第 980-1015 行）。** 只要正则没抓到矛盾、评委各步都是 pass，就判 `wording_only` 并核验通过，并没有正面证据证明答案和原文说的是同一件事。我抽查了离线重判中 fail 改为 pass 的 12 条：开卷 3 条（`97.301`、`97.305` 表格题）没问题；闭卷 9 条里看了 3 条，**3 条都和原文真矛盾，现在却已核验**：
+   - `fcc-part97-97.513-flash-closed`：原文是 session manager **"may be selected"**，而且必须由**同一个协调该场考试的 VEC** 认证；答案写成每场考试都**必须**有 session manager，还说由"所在地的协调机构"认证。这正是 James 规则里"可以和必须说反"的情况。
+   - `fcc-part97-97.401-flash-closed`：原文讲的是阿拉斯加 5.1675 MHz 应急信道、150 W PEP；答案讲的是 97.403 的内容，属于"答成了另一条规则"。
+   - `fcc-part97-97.303-a-e-flash-closed`：原文是**次要业务**才必须接受**主要业务**的干扰；答案写成业余业务在所有频段都必须接受其他业务的干扰。
+
+   **要求 / Required:** `wording_only` 必须有正面证据，例如答案和 `official_regulation_text` 的关键内容词重合度达到阈值，或者评委是对照官方原文逐步打分的。达不到就判 `unsure`，不能判 pass。另外要把 `_PERMIT` 和"must / requires / shall"区分开，"may"对上"requires"也要算极性反转。
+   `wording_only` must require positive evidence (content overlap with the official text above a threshold, or a judge that scored against the official text); otherwise `unsure`. Also treat "may" vs "requires/must" as a polarity reversal.
+
+2. **数字写成英文单词时漏检（`regulation_contradictions`）。** 原文是 `at least 18 years`，答案写 `at least sixteen years old`，返回 `[]`；写成 `16` 才会被抓到。`gold_agrees` 已经有 `_WORD_NUM`，矛盾检查也应该用它先把单词数字转成阿拉伯数字。
+   Spelled-out numbers (`sixteen`) bypass the contradiction check; normalize with `_WORD_NUM` first.
+
+3. **测试 / Tests:** 为上面每种情况加一条测试，可以直接用 `97.513`、`97.401` 这两条真实记录做回归用例。
+   Add a test per case above, using the real `97.513` and `97.401` records as regressions.
+
+### 不阻塞 / Non-blocking
+
+- 换主体（FCC 和 VEC 互换）目前也抓不到，可以先记成已知限制。
+  Entity swaps (FCC vs VEC) are not detected; document as a known limitation.
+- `REVIEW.md` 只由评审写，作者的修复说明请写在提交说明或 PR 描述里。
+  Only the reviewer writes REVIEW.md; put author responses in commit messages or the PR description.
+
+按流程，三轮已经用完，是否接受这一版、是否再开一轮，由 James 决定。
+Per process, three rounds are used; James decides whether to accept this version or allow another round.
