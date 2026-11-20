@@ -222,6 +222,10 @@ def assemble(seed: dict, gen: dict, judge: dict | None, mode: str,
             "notes": "; ".join(
                 [*(py_notes or []), str((judge or {}).get("notes") or "")]
             ).strip("; "),
+            "contradictions": scored["contradictions"],
+            # Regulation records only (None for exam questions).
+            **({"key_fact_coverage": scored["key_fact_coverage"]}
+               if scored["key_fact_coverage"] is not None else {}),
         },
         "verified": bool(verified),
         "latency_ms_generate": round(lat_g, 1),

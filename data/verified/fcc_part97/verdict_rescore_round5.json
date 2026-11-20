@@ -1,0 +1,204 @@
+{
+  "round": 5,
+  "reason": "Round 5 generic regulation checks (review r4 items 1-2, 测试工程师 r4 Bug 1/2/low): sentence-aligned modal polarity, quantifier insertion, number/unit binding for every quantity (also for lexical matches), ditto-row and multi-region band binding, relevant-row key-fact coverage. Offline rescore from saved judges.",
+  "status": "pending code review round 5 (needs James's personal approval); not pushed",
+  "offline": true,
+  "api_called": false,
+  "key_fact_coverage_threshold": 0.45,
+  "before": {
+    "open": {
+      "by_pool": {
+        "technician": {
+          "attempted": 409,
+          "verified": 406,
+          "unsure": 0,
+          "fail": 3
+        },
+        "general": {
+          "attempted": 423,
+          "verified": 416,
+          "unsure": 0,
+          "fail": 7
+        },
+        "extra": {
+          "attempted": 599,
+          "verified": 592,
+          "unsure": 0,
+          "fail": 7
+        },
+        "part97": {
+          "attempted": 90,
+          "verified": 89,
+          "unsure": 0,
+          "fail": 1
+        }
+      },
+      "totals": {
+        "attempted": 1521,
+        "verified": 1503,
+        "unsure": 0,
+        "fail": 18
+      }
+    },
+    "closed": {
+      "by_pool": {
+        "extra": {
+          "attempted": 30,
+          "verified": 26,
+          "unsure": 0,
+          "fail": 4
+        },
+        "part97": {
+          "attempted": 20,
+          "verified": 5,
+          "unsure": 2,
+          "fail": 13
+        },
+        "general": {
+          "attempted": 15,
+          "verified": 14,
+          "unsure": 0,
+          "fail": 1
+        },
+        "technician": {
+          "attempted": 15,
+          "verified": 15,
+          "unsure": 0,
+          "fail": 0
+        }
+      },
+      "totals": {
+        "attempted": 80,
+        "verified": 60,
+        "unsure": 2,
+        "fail": 18
+      }
+    }
+  },
+  "after": {
+    "open": {
+      "by_pool": {
+        "technician": {
+          "attempted": 409,
+          "verified": 406,
+          "unsure": 0,
+          "fail": 3
+        },
+        "general": {
+          "attempted": 423,
+          "verified": 416,
+          "unsure": 0,
+          "fail": 7
+        },
+        "extra": {
+          "attempted": 599,
+          "verified": 592,
+          "unsure": 0,
+          "fail": 7
+        },
+        "part97": {
+          "attempted": 90,
+          "verified": 89,
+          "unsure": 0,
+          "fail": 1
+        }
+      },
+      "totals": {
+        "attempted": 1521,
+        "verified": 1503,
+        "unsure": 0,
+        "fail": 18
+      }
+    },
+    "closed": {
+      "by_pool": {
+        "extra": {
+          "attempted": 30,
+          "verified": 26,
+          "unsure": 0,
+          "fail": 4
+        },
+        "part97": {
+          "attempted": 20,
+          "verified": 4,
+          "unsure": 3,
+          "fail": 13
+        },
+        "general": {
+          "attempted": 15,
+          "verified": 14,
+          "unsure": 0,
+          "fail": 1
+        },
+        "technician": {
+          "attempted": 15,
+          "verified": 15,
+          "unsure": 0,
+          "fail": 0
+        }
+      },
+      "totals": {
+        "attempted": 80,
+        "verified": 59,
+        "unsure": 3,
+        "fail": 18
+      }
+    }
+  },
+  "n_changed": 2,
+  "changed": [
+    {
+      "id": "fcc-part97-97.101-flash-closed",
+      "seed_id": "fcc-part97-97.101",
+      "mode": "closed",
+      "pool": "part97",
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "old_verified": true,
+      "new_verified": false,
+      "old_gold_policy": "lexical_match",
+      "new_gold_policy": "contradiction",
+      "key_fact_coverage": 0.385,
+      "new_reasons": [
+        "official text contradicted: only-claim not in official text (only: authoriz, class, held, license, privileg)"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.513-flash-closed",
+      "seed_id": "fcc-part97-97.513",
+      "mode": "closed",
+      "pool": "part97",
+      "old_verdict": "fail",
+      "new_verdict": "unsure",
+      "old_verified": false,
+      "new_verified": false,
+      "old_gold_policy": "contradiction",
+      "new_gold_policy": "unsure",
+      "key_fact_coverage": 0.353,
+      "new_reasons": [
+        "gold aspect unsure"
+      ]
+    }
+  ],
+  "n_gold_policy_only_changed": 1,
+  "gold_policy_only_changed": [
+    {
+      "id": "fcc-part97-97.305-a-v-flash-closed",
+      "seed_id": "fcc-part97-97.305-a-v",
+      "mode": "closed",
+      "pool": "part97",
+      "old_verdict": "fail",
+      "new_verdict": "fail",
+      "old_verified": false,
+      "new_verified": false,
+      "old_gold_policy": "contradiction",
+      "new_gold_policy": "unsure",
+      "key_fact_coverage": 0.4,
+      "new_reasons": [
+        "fabrication",
+        "gold aspect unsure"
+      ]
+    }
+  ],
+  "rescored_at": "2026-11-20 18:46 America/New_York"
+}

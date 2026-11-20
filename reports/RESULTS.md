@@ -281,3 +281,40 @@ A wording-only pass now requires official key-fact coverage ≥ 0.45; otherwise 
 - `verdict:fabrication`: 3；`verdict:gold_match_failed`: 4；`verdict:strict_explanation_error`: 11（与第 3 轮相同，非法规考试题）
 - 生成 JSON 失败 0；评委空/错误 0。No generate JSON errors, no empty/failed judges.
 
+
+**离线重判 5 — 通用法规检查 / Offline rescore 5 — generic regulation checks（2026-11-20，America/New_York，分支 `fix/regulation-generic`，未推送 / not pushed）：**
+根据第 4 轮评审（`8b9acc8`）和测试工程师的回归报告修改法规检查。**第 5 轮评审尚未开始，需要 James 本人批准。** 离线，未调用任何 API。
+Fixes from review round 4 (`8b9acc8`) and 测试工程师's regression report. **Review round 5 has not started; it needs James's personal approval.** Offline; no API calls.
+
+- 法规检查从 `common.py` 拆到 `scripts/regulation_check.py`，答案逐句对齐官方原文后做通用检查，不再用从具体题目摘的关键词表。
+  The checker moved to `scripts/regulation_check.py`. Claimed sentences are aligned to official sentences, then generic checks run. No per-item keyword lists.
+- 数字（Bug 1）：时长、间隔、功率、次数（twice / 两次）、年龄、wpm、dB、距离、计数名词都和对齐的官方句子核对（先比同单位，再按换算后的值比）；即使答案几乎照抄原文也照样检查。演算过程（`10 × 60 = 600`、"for example"）不算主张。
+  Numbers (Bug 1): every quantity is checked against the same-kind quantity of the aligned official sentence (unit-converted), also when the answer copies the gold. Worked arithmetic is not a claim.
+- 表格（Bug 2）：`Do` 续行继承频段；"Regions 1 and 3"、同一分句里前面写的 Region 2 都能绑定。
+  Tables (Bug 2): ditto `Do` rows inherit the band; multi-region phrases and a region named earlier in the clause now bind.
+- 情态：may/must/shall/prohibited 按"同一谓语动词"比较，再按整句比较允许↔禁止；最简单的 may→must 现在判 fail。中文词表：可以/允许/准许、应当/必须/须、不得/禁止/不准/严禁。
+  Modal polarity is compared per predicate verb, then per sentence for permitted↔prohibited. The plain may→must swap now fails. A small Chinese lexicon plugs in.
+- 量词：只检查情态分句里的 only/all/仅/所有，且限定范围大半不在官方原文时才判错。"the only number is…" 这类描述不算。
+  Quantifiers: only a deontic only/all whose scope is mostly absent from the official text fails.
+- 覆盖率（低）：有表格时只算答案提到的行和执照类别；测试用的 General 75 m 正确意译现在覆盖率 0.50（≥ 0.45），判通过。
+  Coverage (low): for tables only the rows / license classes the answer talks about count.
+
+测试：全部 155 通过、2 xfail（原有）。测试工程师写的 `tests/test_part97_regressions.py` 15/15 通过（断言未改）。`tests/test_assemble_parity.py` 未改，16/16 通过。新增 `tests/test_regulation_generic.py` 38 条（含中文）。`tests/test_fcc_gold_match.py` 只改了一处断言：手调的 drill/emergency 规则删除后，原因文字变成通用的 only-claim。
+Tests: 155 passed, 2 xfailed (existing). 测试工程师's regression file 15/15 green, assertions unchanged. Parity 16/16, file unchanged. New generic tests: 38 (including Chinese). One assertion in `test_fcc_gold_match.py` now expects the generic only-claim reason.
+
+| 集合 Set | 第 4 轮后 After r4（已跑 / 通过 / 不确定 / 失败） | 第 5 轮后 After r5 |
+| --- | --- | --- |
+| 开卷合计 Open total | 1521 / 1503 / 0 / 18 | 1521 / 1503 / 0 / 18 |
+| 开卷 Part 97 | 90 / 89 / 0 / 1 | 90 / 89 / 0 / 1 |
+| 闭卷合计 Closed total | 80 / 60 / 2 / 18 | 80 / **59** / **3** / 18 |
+| 闭卷 Part 97 | 20 / 5 / 2 / 13 | 20 / **4** / **3** / 13 |
+| 考试题库 Exam pools（Technician / General / Extra） | 不变 unchanged | 不变 unchanged |
+
+判定变化 2 条 / 2 verdict changes：
+- 闭卷 `97.101`：pass → **fail**。答案说 97.101 要求"只在执照等级授权的频率上发射"、"用最小功率"，这些不在 97.101 原文里（属于别的条款）。
+  Closed `97.101`: pass → fail. It attributes "transmit only on frequencies authorized for the license class" (and minimum power) to 97.101; not in the official text.
+- 闭卷 `97.513`：fail → **unsure**（仍不通过）。旧的 may/must 命中靠的是手调规则；新规则按同一动词比较，这条的动词不同（managed vs selected），关键事实覆盖 0.35 < 0.45，所以是 unsure。
+  Closed `97.513`: fail → unsure (still not verified). The old hit came from the hand-tuned rule; verbs differ, coverage 0.35 < 0.45.
+
+另有 1 条只改了 gold_policy、判定不变：闭卷 `97.305-a-v` 仍 fail（fabrication），gold_policy contradiction → unsure。清单：`data/verified/fcc_part97/verdict_rescore_round5.json`（脚本 `scripts/rescore_round5.py`）。
+One gold_policy-only change: closed `97.305-a-v` stays fail (fabrication). Report: `data/verified/fcc_part97/verdict_rescore_round5.json`.

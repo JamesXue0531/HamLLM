@@ -285,3 +285,36 @@ Verified: 102 pass / 2 xfail, parity 16/16; the six named errors are no longer v
 
 这批 FCC 数据经过抽查是干净的，可以接受并合并。但上面第 1、2 条修好、重新评审通过之前，不能拿这套法规检查去跑中文语料。
 Accept and merge this FCC data batch (spot-checked clean), but do not run the Chinese corpus on this regulation checker until items 1-2 are fixed and re-reviewed.
+
+
+## 第 5 轮（作者修复，评审待 James 本人批准）/ Round 5 (author fixes; review pending James's personal approval) — 分支 `fix/regulation-generic`，基于 `8b9acc8`（2026-11-20，America/New_York）
+
+**状态：作者已修完，尚未评审。** 按规则第 4 轮之后再评审需要 James 本人同意，这里不打分。未推送，离线，无 API。
+**Status: fixed by the author, not yet reviewed.** Another review round needs James's personal approval. No scores here. Not pushed; offline; no API.
+
+### 针对第 4 轮阻塞项 / Fixes for r4 blocking items
+
+1. **may→must 跳过路径。** `best_score < 2` 的跳过逻辑已删除。现在按"同一谓语动词"比较情态（`The station may transmit…` vs `must transmit…` 判 fail），短句完全包含在官方句子里时也会比较。复现用例在 `tests/test_regulation_generic.py::test_review_r4_may_to_must_with_lexical_match_fails`。
+   The skip path is gone; modals are compared per predicate verb. The review repro is a test.
+2. **手调关键词表。** `music / manager / session / payment …` 等表、`_OUT_OF_SCOPE`、FH/DS、演练/紧急、干扰全称规则全部删除，改成通用规则：句子对齐 + 情态极性 + 量词插入 + 数字/单位绑定 + 段落匹配 + 频段表绑定。中文只需词表（`ZH` lexicon），已有中文单测。有一个测试保证模块里不再出现这些题目专用词。
+   All hand-tuned lists are removed in favor of structural checks; a Chinese lexicon plugs in; a test guards against item-specific words.
+3. **可读性。** 法规检查拆到 `scripts/regulation_check.py`，辅助函数都在模块顶层；`common.py` 从 1,829 行降到约 860 行，并 re-export 原有名字。
+   Moved to `scripts/regulation_check.py` with top-level helpers; `common.py` re-exports the old names.
+
+### 针对测试工程师报告 / Fixes for 测试工程师's report
+
+- Bug 1（高）：照抄原文只改一个数字（1→2 小时、72→720 小时、twice→three times、10→30 分钟、200→2000 W、3→30 分钟）现在全部 fail。
+- Bug 2（中）：`Do` 续行和 "Regions 1 and 3" 能正确绑定，General 40 m Region 2 正确答案不再判 fail。
+- 低：有表格时覆盖率只算相关行和执照类别。
+- `tests/test_part97_regressions.py`（测试工程师编写，断言未改）15/15 通过；全套 155 通过、2 xfail；`tests/test_assemble_parity.py` 未改、16/16 通过。
+
+### 不阻塞项的处理 / Non-blocking items
+
+- `144000-148000 kHz` = `144-148 MHz` 不再判成别的条款；正确的部分转述 `Music transmissions are not permitted.` 不再判 fail；无害的 "the only …" 描述不算 only-claim。
+- 已知限制：数字只和对齐的官方句子比；如果答案没照抄、只是意译，只检查时长/功率/年龄/次数这几类。改成的数字恰好出现在官方另一句相关句子里时会放过。主体互换（FCC ↔ VEC）仍未专门检查，靠覆盖率门槛挡成 unsure。
+  Known limits: numbers are compared with the aligned official sentence; in loose paraphrases only typed quantities (time, power, age, times …) are checked; a swapped number that appears in another related official sentence passes; entity swaps still rely on the coverage gate.
+
+### 离线重判 / Offline rescore
+
+判定变化 2 条：闭卷 `97.101` pass→fail（把别的条款内容说成 97.101 的 only 要求）；闭卷 `97.513` fail→unsure（仍不通过）。考试题库无变化。详见 `RESULTS.md` 和 `data/verified/fcc_part97/verdict_rescore_round5.json`。
+Two verdict changes; exam pools unchanged. See `RESULTS.md` and the round-5 report.

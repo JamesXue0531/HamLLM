@@ -447,7 +447,9 @@ def test_exclusive_emergency_only_claim_fails_when_official_allows_drills():
     reasons = regulation_contradictions(
         official_regulation_text(seed), gen["answer"], gen["explanation"]
     )
-    assert any("drill" in r or "emergency-only" in r for r in reasons), reasons
+    # Round 5: the hand-tuned drill/emergency rule is replaced by the generic
+    # only-claim check (scope "civil emergency declared" is not in the official text).
+    assert any("only-claim" in r for r in reasons), reasons
     out = assemble(seed, gen, {"fabrication": False, "steps": PASS_STEPS}, "open", 0, 0)
     assert out["verified"] is False
     assert out["verdicts"]["cross_model"] == "fail"

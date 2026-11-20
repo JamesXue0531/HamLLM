@@ -44,8 +44,8 @@
     },
     "part97": {
       "attempted": 20,
-      "verified": 5,
-      "unsure": 2,
+      "verified": 4,
+      "unsure": 3,
       "fail": 13
     },
     "general": {
@@ -70,10 +70,10 @@
   "error_types": {
     "verdict:gold_match_failed": 4,
     "verdict:strict_explanation_error": 11,
-    "gold_policy:contradiction": 13,
-    "verdict:official_text_contradicted": 13,
+    "gold_policy:contradiction": 12,
+    "verdict:official_text_contradicted": 12,
     "gold_policy:wording_only": 2,
-    "gold_policy:unsure": 2,
+    "gold_policy:unsure": 4,
     "verdict:fabrication": 3
   },
   "cost": {
@@ -167,6 +167,11 @@
       "rescored_at": "2026-11-20 18:25 America/New_York",
       "offline": true,
       "api_called": false
+    },
+    "round5_generic_regulation": {
+      "n_changed": 2,
+      "report": "/workspace/hamllm/data/verified/fcc_part97/verdict_rescore_round5.json",
+      "at": "2026-11-20 18:46 America/New_York"
     }
   }
 }
