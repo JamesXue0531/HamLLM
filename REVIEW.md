@@ -246,3 +246,42 @@ Of the 12 prior flips: 8 fail, 2 unsure, 2 still wording-only pass. Exam pools u
 已知限制（r3 不阻塞项仍在）：仅换主体（FCC vs VEC）而 may/must 与关键事实均未触发时，仍可能漏检。
 Known limitation (r3 non-blocking, still present): FCC vs VEC entity swaps may be missed unless may/must or key-fact checks already fire.
 
+
+## 第 4 轮（James 加开）/ Round 4 (extra, approved by James) — `c0810a5..4d9b781`（2026-11-20，America/New_York）
+
+**结论 Verdict：代码不通过；这批 FCC 数据可以接受 / Code not approved; this FCC data batch is acceptable**
+
+| 项目 Criterion | 分数 Score |
+|---|---|
+| 正确性 Correctness | 7 |
+| 边界与错误处理 Edge cases & error handling | 7 |
+| 安全 Security | 9 |
+| 可读性与命名 Readability & naming | 6 |
+| 测试覆盖 Test coverage | 8 |
+| 性能 Performance | 9 |
+
+已复核：测试 102 条通过、2 条 xfail，一致性测试 16/16。点名的 6 条真错全部不再核验通过。`_table_to_text` 修好了官方表格空单元格错位的问题，现在 General 75 m 是 Region 1 —、Region 2 3.800-4.000，这是种子本身的 bug，修得对。已核验的 Part 97 记录里，87 条是 `lexical_match`，2 条是 `wording_only`（`97.301(e)`、`97.305(i)(v)`，覆盖率 0.71 和 0.61），都有覆盖率记录，0 条假条款号，0 条 `judge_error`。
+Verified: 102 pass / 2 xfail, parity 16/16; the six named errors are no longer verified; the table empty-cell fix is correct (a seed bug). Verified Part 97 records are 87 `lexical_match` + 2 `wording_only` with coverage recorded, 0 fake citations, 0 judge errors.
+
+### 阻塞问题 / Blocking (for reuse on the Chinese corpus)
+
+1. **最简单的"可以"改"必须"仍然判 pass、已核验（`common.py` 约第 1408-1471 行）。** 复现：原文 `The station may transmit on 144-148 MHz.`，答案 `The station must transmit on 144-148 MHz.`，评委各步 pass，`score_record` 返回 `pass`。原因是 `station` 在停用词里，句子只共享 1 个内容词，`best_score < 2` 直接 `continue`，may/must 检查根本没执行。这正是 James 规则明确要判 fail 的情况。
+   A plain may→must reversal still yields a verified `pass`: with `station` as a stop word only one token is shared, so `best_score < 2` skips the polarity check entirely.
+2. **矛盾检查是按这几条用例手调出来的，换一批数据就不可靠。** 第 1419 和 1474 行的关键词表（`music`、`manager`、`session`、`payment`……）就是从 97.513 等具体记录里摘的。中文法规语料会直接复用这套检查，所以必须换成通用规则：情态词（may/must/shall/prohibited）比较应该按句子对齐来做，不要依赖专门挑出来的词。
+   The contradiction check is overfitted to these records (hand-picked word lists at lines 1419 and 1474). Polarity comparison must be generic and sentence-aligned before the Chinese corpus reuses it.
+3. **可读性。** `common.py` 现在 1,800 多行，循环里还嵌套定义函数（`_has_may`、`_has_must`、`_modal_complements`）。请把法规判定拆成 `scripts/regulation_check.py`，辅助函数提到模块顶层。
+   Readability: `common.py` is now 1,800+ lines with functions defined inside loops; move the regulation checker into `scripts/regulation_check.py` with top-level helpers.
+
+### 不阻塞（偏保守，只会少收数据，不会收错）/ Non-blocking (conservative: lose data, never admit bad data)
+
+- `144000-148000 kHz` 和原文 `144-148 MHz` 是同一段，却判成"答成了别的条款"。
+  An equivalent kHz range is flagged as a different section.
+- 正确的部分转述（`Music transmissions are not permitted.`）也判成"答成了别的条款"，判 fail。
+  A correct partial paraphrase is failed as a different section.
+- 无害的 "only" 会被判成 only-claim。换主体（FCC 和 VEC 互换）仍然查不出来，不过覆盖率门槛会把这种情况挡成 unsure。
+  Harmless "only" is flagged; entity swaps are still undetected, but the coverage gate yields unsure.
+
+### 建议 / Recommendation
+
+这批 FCC 数据经过抽查是干净的，可以接受并合并。但上面第 1、2 条修好、重新评审通过之前，不能拿这套法规检查去跑中文语料。
+Accept and merge this FCC data batch (spot-checked clean), but do not run the Chinese corpus on this regulation checker until items 1-2 are fixed and re-reviewed.
