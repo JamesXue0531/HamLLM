@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, "/workspace/hamllm/scripts")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from common import compute_script_verdict, load_jsonl, SEEDS_PATH, VERIFIED_DIR
 from run_round2 import assemble
 from run_pilot import assemble_record

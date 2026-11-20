@@ -403,27 +403,35 @@ def compute_script_verdict(
     *,
     recompute_fail: bool = False,
     recompute_reasons: list[str] | None = None,
+    fabrication: bool = False,
 ) -> dict:
     """Compute the official verdict from per-step judge JSON and local checks.
 
     Ignores any overall fields the model wrote (`verdict`, `final_correct`,
-    top-level `explanation_error`). Returns pass only if every parsed step is
-    pass (or there are no steps) AND recomputed numbers / unit-magnitude
-    checks succeeded.
+    top-level `explanation_error`). Returns pass only if there is at least
+    one usable step, every step is pass, recomputation / unit-magnitude
+    checks succeeded, and the record is not marked as fabrication.
+
+    Missing, empty, truncated, or unusable judge output (None, {},
+    empty/non-list steps, no parseable steps) is unsure, not verified.
+    A step with a missing or blank verdict is treated as unsure, not skipped.
+    Fabrication forces fail.
     """
     ignored = {
-        "verdict": (judge or {}).get("verdict"),
-        "final_correct": (judge or {}).get("final_correct"),
-        "explanation_error": (judge or {}).get("explanation_error"),
+        "verdict": (judge or {}).get("verdict") if isinstance(judge, dict) else None,
+        "final_correct": (judge or {}).get("final_correct") if isinstance(judge, dict) else None,
+        "explanation_error": (judge or {}).get("explanation_error") if isinstance(judge, dict) else None,
     }
     step_verdicts: list[str] = []
     step_fail_reasons: list[str] = []
-    for s in judge_step_list(judge):
-        v = str(s.get("verdict") or "").strip().lower()
-        if not v:
-            continue
-        if v not in {"pass", "fail", "unsure"}:
+    for s in judge_step_list(judge if isinstance(judge, dict) else None):
+        raw = s.get("verdict")
+        if raw is None or (isinstance(raw, str) and not str(raw).strip()):
             v = "unsure"
+        else:
+            v = str(raw).strip().lower()
+            if v not in {"pass", "fail", "unsure"}:
+                v = "unsure"
         step_verdicts.append(v)
         if v != "pass":
             label = s.get("step") or s.get("text") or "step"
@@ -432,7 +440,7 @@ def compute_script_verdict(
 
     n = len(step_verdicts)
     if n == 0:
-        steps_state = "na"
+        steps_state = "unsure"
     elif any(v == "fail" for v in step_verdicts):
         steps_state = "fail"
     elif any(v == "unsure" for v in step_verdicts):
@@ -441,14 +449,18 @@ def compute_script_verdict(
         steps_state = "pass"
 
     reasons: list[str] = []
-    if steps_state in {"fail", "unsure"}:
+    if n == 0:
+        reasons.append("no usable judge steps")
+    elif steps_state in {"fail", "unsure"}:
         reasons.extend(step_fail_reasons or [f"judge steps {steps_state}"])
     if recompute_fail:
         reasons.extend(list(recompute_reasons or ["recompute/unit check failed"]))
+    if fabrication:
+        reasons.append("fabrication")
 
-    if recompute_fail or steps_state == "fail":
+    if recompute_fail or fabrication or steps_state == "fail":
         verdict = "fail"
-    elif steps_state == "unsure":
+    elif steps_state == "unsure" or n == 0:
         verdict = "unsure"
     else:
         verdict = "pass"
@@ -461,4 +473,3 @@ def compute_script_verdict(
         "model_overall_ignored": ignored,
         "reasons": reasons,
     }
-

@@ -508,7 +508,7 @@ def assemble(seed: dict, gen: dict, judge: dict | None, mode: str,
     if py == "fail":
         reasons.extend(list(py_notes or []) + ["python numeric fail"])
     computed = compute_script_verdict(
-        judge, recompute_fail=recompute_fail, recompute_reasons=reasons
+        judge, recompute_fail=recompute_fail, recompute_reasons=reasons, fabrication=fab
     )
     verdict = computed["verdict"]
     verified = computed["verified"]

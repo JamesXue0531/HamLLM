@@ -1,6 +1,6 @@
 import os, sys
 from pathlib import Path
-sys.path.insert(0, "/workspace/hamllm/scripts")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import pytest
 from common import load_jsonl, SEEDS_PATH, extract_json_object, redact, is_peak
 from datetime import datetime, timezone

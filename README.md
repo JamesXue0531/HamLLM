@@ -22,7 +22,7 @@ Closed-book `deepseek-flash`, answer field only: **70%** (35/50). Weakest areas:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install httpx pytest
+pip install -r requirements.txt
 cp .env.example .env   # 填入 DEEPSEEK_API_KEY，切勿提交 .env
 # export DEEPSEEK_API_KEY=...   # 或只放环境变量，不要写入仓库
 pytest -q

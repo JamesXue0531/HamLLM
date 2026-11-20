@@ -1,17 +1,17 @@
 import json, sys
 from pathlib import Path
-sys.path.insert(0, "/workspace/hamllm/scripts")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from strict_check import eval_snippet, check_equality_chain, strict_check
 
 def _seeds():
     d = {}
-    for line in Path("/workspace/hamllm/data/seeds/seeds.jsonl").open():
+    for line in (Path(__file__).resolve().parents[1] / "data" / "seeds" / "seeds.jsonl").open():
         s = json.loads(line)
         d[s["id"]] = s
     return d
 
 def _rows():
-    return [json.loads(l) for l in Path("/workspace/hamllm/data/verified/all.jsonl").open()]
+    return [json.loads(l) for l in (Path(__file__).resolve().parents[1] / "data" / "verified" / "all.jsonl").open()]
 
 def test_eval_identities():
     f, _ = eval_snippet("1/(2π × 10^-7.5)")

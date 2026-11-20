@@ -571,7 +571,7 @@ def assemble_record(seed, model, gen_obj, judge_obj, latency_gen, latency_judge)
     if sp_status == "fail":
         reasons.append(sp_notes or "spice fail")
     computed = compute_script_verdict(
-        judge_obj, recompute_fail=recompute_fail, recompute_reasons=reasons
+        judge_obj, recompute_fail=recompute_fail, recompute_reasons=reasons, fabrication=fab
     )
     verdict = computed["verdict"]
     verified = computed["verified"]
