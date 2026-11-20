@@ -231,6 +231,7 @@ Round 2 regenerated the same 200 seeds with `deepseek-flash`, judged step-by-ste
 2. 后续生成一律遵守规则 (a)：先有金标准，再写讲解。All later generation must follow rule (a): gold first, then the explanation.
 3. 扩大语料时优先补强中国规章与振荡器，并继续用闭卷（只看答案字段）衡量真实正确率。When scaling the corpus, strengthen China regulation and oscillator items first, and keep measuring real accuracy with closed-book, answer-only scoring.
 4. ~~下一里程碑（见 §13）~~ 已在 `data/fcc-part97` 跑完：1,431 道现行 NCVEC 题 + 90 条 Part 97 eCFR 种子，开卷 1,521 / 闭卷 80。详见 RESULTS.md。The §13 milestone has been run on `data/fcc-part97` (1,431 active official NCVEC items + 90 Part 97 eCFR seeds; 1,521 open-book + 80 closed-book). See RESULTS.md.
+5. 再下一里程碑见 §14：中国 CRAC A/B/C 题库 + 《业余无线电台管理办法》及配套官方规章。尚未跑批、不调用 API，待 James 批准预算与窗口。The following milestone is §14 (Chinese pools + official Chinese regulations). Not started; no API until James approves a budget and window.
 
 ---
 
@@ -274,3 +275,71 @@ Prices: flash $0.15 / $0.60, v4-pro $0.66 / $1.98 per 1M tokens (cache miss). On
 
 **建议 Suggested ask：** 批准后在非高峰窗口跑，硬顶 **¥25**，预算按 **约 ¥18** 掌握。在此之前不要调用 API。
 **Suggested ask:** After approval, run off-peak with a hard cap of **¥25** and a working budget of **about ¥18**. Do not call the API before that approval.
+
+---
+
+## 14. 下一里程碑：中国题库 + 中国法规语料 / Next milestone: Chinese question pool + Chinese regulations corpus
+
+**目标 Goal：** 把现行 CRAC《业余无线电台操作技术能力验证题库（2025 年版）》A/B/C 类全部官方题目，加上《业余无线电台管理办法》正文及配套官方规章，做成与 §13 同一套流水线与判定规则的教学语料。只从官方答案 / 官方法规正文生成讲解，评委只打逐步分，脚本给出总分；法规题采用 James 2026-11-20 17:11 America/New_York 的规则（仅措辞或形式不同不判失败；数字、频段、功率、允许/禁止矛盾以及伪造的条款号仍判失败）。不训练、不调用 API，直到 James 另批预算与窗口。
+**Goal:** Turn every official item in the current CRAC 2025 A/B/C pools, plus the official text of the *Amateur Radio Station Administration Measures* and related official rules, into a corpus under the same pipeline and verdict rules as §13. Explanations only from official keys / official regulation text; step-only judging; script-computed verdicts; regulation items follow James’s 2026-11-20 17:11 America/New_York rule (wording-only differences are not a fail; contradictions of numbers, bands, power, or permitted/prohibited, and fabricated article numbers, still fail). No training and no API calls until James approves a budget and window.
+
+**状态 Status（2026-11-20 17:31 America/New_York）：** 仅规划 / plan only。已在官网核对出处、版本与条数；官方源文件下载到 gitignored 的 `data/raw/`，不入库。尚未生成种子、未跑批、未调用 DeepSeek API。
+Official sources, versions and counts were checked on the web; source files stay in gitignored `data/raw/`. Seeds have not been built and no API has been called.
+
+**现行官方出处 Official sources（2026-11-20 查阅 / retrieved）：**
+
+| 文件 Document | 版本 / 日期 Version / date | 官方 URL Official URL | 条数 Count |
+| --- | --- | --- | ---: |
+| CRAC《业余无线电台操作技术能力验证题库（2025 年版）》A 类 | 启用通知 2025-07-28；现行 PDF 为 2025-08-09 文件，现仍挂在官网（亦见于 2026-11 路径）。Notice 2025-07-28; current class PDFs are the 2025-08-09 files still published on the official page (also at the 2026-11 upload path). 2025-10-01 起启用 / effective 2025-10-01。经工信部无线电管理局审定、委托 CRAC 公开发布。 | 题库页 https://www.crac.org.cn/?p=1287 ；启用通知 https://www.crac.org.cn/?p=1170 ；A 类现行 PDF https://www.crac.org.cn/wp-content/uploads/2026/11/A类题库.pdf （与 https://www.crac.org.cn/userfiles/file/20250809/20250809124154_2851.zip 中 `A类题库.pdf` 字节相同） | **683**（其中单选 547、多选 136；从现行官方 A 类 PDF 按 `[I]` 题号清点 / counted from the current official A-class PDF） |
+| 同上 B 类 Same, class B | 同上 same | https://www.crac.org.cn/wp-content/uploads/2026/11/B类题库.pdf | **1,143**（单选 947、多选 196；官方 B 类 PDF 清点 / counted） |
+| 同上 C 类 Same, class C | 同上 same | https://www.crac.org.cn/wp-content/uploads/2026/11/C类题库.pdf | **1,282**（单选 1,072、多选 210；官方 C 类 PDF 清点 / counted） |
+| 总题库 Combined official pool | 2025-08-09 `总题库.pdf`，在题库页与上述 zip 中一并发布 | zip https://www.crac.org.cn/userfiles/file/20250809/20250809124154_2851.zip ；总题库 PDF https://www.crac.org.cn/userfiles/file/20250809/20250809124208_0376.pdf | **1,375** 不重复题号（单选 1,123、多选 252）。经核对，恰为 A∪B∪C。Counted unique `[I]` IDs; equals the union of the three class files. **推荐按 1,375 条不重复题做种子，用标签标明所属类别，不要把三类文件简单相加（3,108）造成重复。** Recommend 1,375 unique seeds with class tags; do not add 683+1,143+1,282. |
+| 《各类别业余无线电台操作技术能力验证考核标准》 | 通知附件 2，PDF 生成 2025-07-28 | https://www.crac.org.cn/userfiles/file/20250728/20250728133610_2877.pdf （通知页 https://www.crac.org.cn/?p=1170） | 试卷规模（**不是题库规模** / exam-paper size, **not** pool size）：A **40** 题（32 单选 + 8 多选，40 分钟，30 题合格）；B **60**（45+15，60 分钟，45 题合格）；C **90**（70+20，90 分钟，70 题合格）。官方正文清点 / counted from the official standard. |
+| 《业余无线电台管理办法》（工信部令第 67 号） | 2024-01-11 部务会议通过，2024-01-18 公布，2024-03-01 施行；废止 2012 年部令第 22 号 | 中国政府网公报 https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html ；工信部 https://www.miit.gov.cn/zcfg/wxdl/art/2024/art_3c0db49faea543f1a7bf54318b60df6a.html | **58** 条（第一条至第五十八条，官方正文清点 / counted from the official text） |
+| 管理办法附件 2《业余无线电台呼号编制和核发要求》 | 随第 67 号令在工信部网站公布 | 办法页见上；附件 PDF https://www.miit.gov.cn/cms_files/filemanager/1226211233/attach/20238/e3a97cec523441028cc51de62886101c.pdf | 官方 PDF **2** 页（规则 + 分省号段表）。讲解种子约 **4** 条（**估计** / estimated chunking, like Part 97）。附件 1 为申请表，不作教学种子。Annex 1 is an application form and is not a teaching seed. |
+| 《中华人民共和国无线电管理条例》（国务院、中央军委令第 672 号） | 2016-11-11 修订公布，2016-12-01 施行 | https://www.gov.cn/zhengce/zhengceku/2016-11/25/content_5137687.htm ；公报 https://www.gov.cn/gongbao/content/2016/content_5148745.htm | 官方文本编至 **第八十五条**（**85** 条）。教学只用办法或题库所依据的业余相关条款，约 **20** 条种子（**估计**，非 85 条全收）。The official 2016 text runs through Article 85. Teaching seeds use amateur-relevant official provisions only (~20, **estimated**). |
+| 《中华人民共和国无线电频率划分规定》（工信部令第 62 号） | 2023-05-23 公布，2023-07-01 施行 | 公报 https://www.gov.cn/gongbao/2023/issue_10646/202308/content_6898890.html ；工信部 https://www.miit.gov.cn/jgsj/wgj/bmgz/art/2024/art_9f1a1845eebf4cc0ac2cbb32532bf0fc.html | 令文本身 **4** 条（官方文本清点）+ 全国频率划分表。业余业务行数须在建种子时从官方附表清点；规划暂按约 **40** 条种子（**估计**）。The order itself has 4 articles (counted). Amateur-service rows will be counted from the official table at seed-build time; planning uses ~40 seeds (**estimated**). |
+| 《使用自制、改装、拼装的无线电发射设备申请设置、使用业余无线电台》 | CRAC 页标明 2022-02-22 | https://www.crac.org.cn/?p=1239 | 约 **2** 条种子（**估计** / estimated）。属配套官方说明，金标准仍须能对上第 67 号令第七条等正式条文。Guidance page; gold must still track the official Order 67 text. |
+
+通知页上仍挂有 2025-07-25 的较早题库压缩包（https://www.crac.org.cn/userfiles/file/20250728/20250728134212_6441.zip）。本题条数以题库页当前提供的 **2025-08-09** A/B/C / 总题库为准。
+The notice page still links an earlier 2025-07-25 zip. Counts above are from the **2025-08-09** files currently offered on the pool page.
+
+**许可 License：** CRAC 题库受工信部委托向社会公布，**未声明公有领域或 CC 许可**。只在 box 上作种子，官方题干/选项原文不入库公开文档、不在公共页面转载；扩大或对外发布前须再确认。第 67 号令、条例、频率划分规定为正式公布的法规，可引用；公开转载前核对照要求。
+The CRAC pool is officially published for download under MIIT authorization; **no public-domain or CC license was found**. Use as on-box seeds only; do not republish official stems or choices. The ministerial and State Council instruments may be cited; recheck republication rules before any public release.
+
+**规模 Size（建议 / recommended）：**
+
+| 来源 Source | 条数 Items | 依据 Basis |
+| --- | ---: | --- |
+| CRAC 总题库不重复题 Unique official pool items | **1,375** | 官方 PDF 清点 / counted |
+| 第 67 号令正文 Order 67 articles | **58** | 官方正文清点 / counted |
+| 呼号附件、考核标准、条例中与业余相关的条款、频率表业余行、自制设备说明 Related official rules (chunked) | 约 **~32** | **估计**，建种子时按官方文本再清点 / **estimated**; recount from official text at seed-build |
+| **开卷合计 Open-book total** | 约 **~1,465** | 1,375 已清点 + 约 90 条法规种子 / 1,375 counted + ~90 regulation seeds |
+| 闭卷抽检 Closed-book holdout | **80**（建议，与 §13 相同 / suggested, same as §13） | 规划规模，非来源清点 / planned size, not a source count |
+| **拟跑判定合计 Judged records** | 约 **~1,545** | 开卷 + 闭卷 / open + closed |
+
+**流水线 Pipeline（与 §13 相同 / same as §13）：**
+1. 从官方 A/B/C / 总题库 PDF 解析题干、选项与官方答案作金标准；每题记录所属类别（A/B/C 可重叠）。Parse official stems, choices, and keys; tag class membership (a question may belong to more than one class).
+2. 法规种子只引用官方正文（第 67 号令、呼号附件、条例相关条、频率划分表业余行等），不让模型自编条款号。Regulation seeds use official text only; the model must not invent article numbers.
+3. `deepseek-flash` 在非思考、非高峰下写讲解（开卷提示含金标准）；`deepseek-v4-pro` 只输出逐步 `pass|fail`+原因；`score_record` / `compute_script_verdict` 结合 Python 重算给出总分。密钥只读 `DEEPSEEK_API_KEY`，禁止打印或写入文件。
+4. 抽 80 条闭卷（不给金标准）抽检真实正确率，侧重 C 类与法规。Hold out 80 closed-book items, weighted to class C and regulations.
+5. **法规判定（新规则 / the new regulation rule）：** 仅措辞或形式与官方金标准不同，不是失败。与官方正文的真实矛盾必须自动检查并判失败：数字、年龄、功率、频率/频段、may vs must-not（允许 vs 禁止），以及伪造的条款号。无法区分「仅措辞不同」与「真实矛盾」时标 `unsure`，不得标为通过。非法规题仍要求金标准匹配。
+   Wording-only differences are not a fail. Real contradictions (numbers, ages, power, frequencies/bands, permitted vs prohibited) and fabricated article numbers fail. If the distinction cannot be made, mark unsure rather than pass. Non-regulation items still require gold_match.
+6. 官方题库 PDF/ZIP 与法规源文件留在 `data/raw/`（已 gitignore，与 NCVEC PDF 相同）。写出 JSONL + 双语对照表。Official pool PDFs/zips and regulation dumps stay gitignored under `data/raw/`, like the NCVEC PDFs.
+
+**费用估算 Cost estimate（非高峰、非思考 / off-peak, non-thinking；汇率 7.15 CNY/USD）：**
+标定来自已完成的 FCC+Part 97 跑批：`data/verified/fcc_part97/cost.json` 的 token 估算 **¥8.3718**（按缓存未命中非高峰标价），钱包实扣 **¥4.88**（58.31→53.43；约 32% 输入为缓存命中），共 1,601 条已判定记录（1,521 开卷 + 80 闭卷）。单条（一次生成 + 一次逐步评判）钱包约 **¥0.00305**，缓存未命中 token 估算约 **¥0.00523**。下表按建议规模约 **1,545** 条判定，并假设中文题长度与 §13 相近。
+Calibrated from the finished FCC+Part 97 run: token estimate **¥8.3718** in `cost.json` (cache-miss off-peak list prices) and actual wallet debit **¥4.88** (58.31→53.43; ~32% of input tokens were cache hits) over 1,601 judged records (1,521 open + 80 closed). Per gen+judge pair: about **¥0.00305** on the wallet and **¥0.00523** at cache-miss token rates. The table uses the recommended ~1,545 judged records and assumes Chinese items are similar in length to §13.
+
+| 方案 Case | 假设 Assumption | USD | CNY |
+| --- | --- | ---: | ---: |
+| 偏低 Low（缓存命中与 §13 相近，长度相近 same cache-hit rate and length as §13） | 1,545 × ¥0.00305 | ~$0.66 | **~¥4.7** |
+| 基准 Mid（推荐 recommended；中文多选/法规略长，留 20% 余量 +20% slack） | 1,545 × ¥0.00305 × 1.20 | ~$0.79 | **~¥5.7** |
+| 偏高 High（按 cost.json 未命中标价，再加 25% 更长或重试 cache-miss rates +25%） | 1,545 × ¥0.00523 × 1.25 | ~$1.41 | **~¥10.1** |
+| 基准 +10% 重试 Mid + 10% retries | Mid × 1.10 | ~$0.87 | **~¥6.2** |
+
+若不去重、把 A+B+C 三类文件整份各跑一遍（3,108 题 + 法规 + 闭卷），费用大约再乘约 2.1，不建议。
+Running the three class files without dedup (~3,108 exam items) would about double the cost and is not recommended.
+
+**建议 Suggested ask：** 批准后在非高峰窗口跑，硬顶 **¥12**，工作预算按 **约 ¥7** 掌握（覆盖基准与轻度重试，仍低于偏高情形）。预留下限建议仍为 ¥0.5。在此之前不要调用 API。
+**Suggested ask:** After approval, run off-peak with a hard cap of **¥12** and a working budget of **about ¥7** (covers mid plus light retries, and is still below the high case). Keep a ¥0.5 reserve. Do not call the API before that approval.

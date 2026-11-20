@@ -1,6 +1,9 @@
 .venv/
 .env
 logs/
+
+# Official source files — do not commit (same policy as the NCVEC PDFs in §13):
+# NCVEC pool PDF/TXT, CRAC 2025 A/B/C and 总题库 PDF/ZIP, eCFR / MIIT regulation dumps.
 data/raw/
 **/__pycache__/
 *.pyc
