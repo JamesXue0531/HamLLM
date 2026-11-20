@@ -318,3 +318,48 @@ Accept and merge this FCC data batch (spot-checked clean), but do not run the Ch
 
 判定变化 2 条：闭卷 `97.101` pass→fail（把别的条款内容说成 97.101 的 only 要求）；闭卷 `97.513` fail→unsure（仍不通过）。考试题库无变化。详见 `RESULTS.md` 和 `data/verified/fcc_part97/verdict_rescore_round5.json`。
 Two verdict changes; exam pools unchanged. See `RESULTS.md` and the round-5 report.
+
+
+## 第 5 轮评审（代码评审）/ Round 5 review (reviewer) — `dd68bd0` on `fix/regulation-generic`（2026-11-20，America/New_York）
+
+**结论：不通过。/ Verdict: not approved.**
+
+| 项目 / Criterion | 分数 / Score |
+|---|---|
+| 正确性 / Correctness | 6 |
+| 边界与错误处理 / Edge cases & errors | 6 |
+| 安全 / Security | 9 |
+| 可读性与命名 / Readability & naming | 8 |
+| 测试覆盖 / Test coverage | 7 |
+| 性能 / Performance | 9 |
+
+已核实 / Verified: 本地复跑 155 passed、2 xfailed；第 4 轮的三条阻塞项（may→must 复现、关键词表、拆分模块）都修好了；`common.py` 860 行，`regulation_check.py` 1337 行。
+Reran locally: 155 passed, 2 xfailed. All three round-4 blocking items are fixed.
+
+我另外写了 27 条英文和中文的对抗用例，有 9 条极性或数值方向说反了，检查却没报矛盾。用 `score_record` 加上 judge 全判 pass 来跑，英文的 7 条都判成 **verified pass**。按 James 的规则，这些都是实质矛盾。
+I ran 27 adversarial EN/ZH cases plus extra probes. 9 reversals were not flagged; 7 English ones become **verified pass** via `score_record` with an all-pass judge.
+
+### 必须修改 / Must fix
+
+1. **被动禁止丢了谓语。** `scripts/regulation_check.py` 1079-1083 行：`is prohibited from transmitting` 的 predicate 是 None，又过不了整句门槛，结果官方原文是 may，答案写成 prohibited 也判 **verified pass**。只是把 `from transmitting` 换成 `to transmit`，就能检出。动名词和 `from V-ing` 要能取到谓语。
+   Passive prohibition loses its predicate (lines 1079-1083): official "may transmit", answer "is prohibited from transmitting", result verified pass.
+2. **否定的义务被当成义务。** 686-698 行的 EN 词表：`is not required to notify` 被当成 oblig，跟原文的 must 一致，结果判 **verified pass**。714-716 行的中文词表也一样：`不需要`、`无需` 不会报矛盾。要加上"不必"这一类（not required / need not / 无需 / 不必 / 不需要）。
+   Negated obligation reads as obligation: "is not required to" (EN lexicon 686-698) and 不需要/无需 (ZH lexicon 714-716) are not flagged.
+3. **数值上下限方向不检查。** `check_numbers`（994-1046 行）只比数值，不比方向，下面几种都没报：`must not exceed 200 W` 改成 `at least 200 W`；`at least 18 years` 改成 `under 18` 或 `no more than 18`；`不得超过二十五瓦` 改成 `不得低于`；`年满十八周岁` 改成 `未满`。英文的几条都判 **verified pass**。上下限方向（≤、≥、<、>）要跟数值一起绑定、一起比较。
+   Bound direction is not compared (994-1046): "not exceed 200 W" vs "at least 200 W", "at least 18" vs "under 18", 不得超过 vs 不得低于, 年满 vs 未满 all pass.
+4. **中文谓语靠情态词后面两个字。** 1068-1070 行：`可以在十日内报告` 取到的谓语是 "在十"。原文 `应当在十日内报告`，答案写 `可以报告`，没检出（谓语对不上，整句比较又跳过了 perm 和 oblig 这一对）。下一步就要跑中文语料，这一条必须先修：跳过介词短语和时间状语，取真正的动词。
+   ZH predicate = the next 2 chars (1068-1070), so 应当在十日内报告 vs 可以报告 is missed. Must fix before the Chinese corpus.
+5. **测试。** 1-4 每条都要在 `tests/test_regulation_generic.py` 里加反例，英文和中文都要有，并且要走 `score_record` 加全 pass judge，断言不是 verified pass。现有新增测试大多是作者自己挑的复现例子，缺少否定、方向和中文谓语这几类。
+   Add EN+ZH negative tests for 1-4 through `score_record`, asserting not verified.
+
+### 不阻塞 / Non-blocking
+
+- 主体互换（FCC↔VEC）还是 verified pass（覆盖率 0.67）。作者已经列为已知限制，可以接受，但中文语料开跑前要说清楚。
+  Entity swap still passes; accepted as a documented limitation.
+- 流程问题：`REVIEW.md` 只由评审写。作者的修复说明应该放在提交信息或 PR 描述里，这已经是第二次了。
+  Process: only the reviewer writes REVIEW.md; author notes belong in the commit or PR description (second time).
+
+### 说明 / Note
+
+这已经超过 3 轮上限了。要不要做第 6 轮，由 James 本人决定。上面 1-4 修好、重新评审通过之前，不能用这套检查跑中文语料。
+This exceeds the 3-round cap; a round 6 needs James's own approval. Do not run the Chinese corpus until items 1-4 pass re-review.
