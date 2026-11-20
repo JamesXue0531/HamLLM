@@ -1,0 +1,29 @@
+{
+  "cap_cny": 25.0,
+  "cny_per_usd": 7.15,
+  "usd_total": 1.170884,
+  "cny_total": 8.3718,
+  "per_model": {
+    "deepseek-flash": {
+      "calls": 1602,
+      "input_tokens": 524024,
+      "output_tokens": 265439,
+      "usd": 0.237867,
+      "cny": 1.7007
+    },
+    "deepseek-v4-pro": {
+      "calls": 1601,
+      "input_tokens": 588320,
+      "output_tokens": 275114,
+      "usd": 0.933017,
+      "cny": 6.6711
+    }
+  },
+  "stopped": false,
+  "stop_reason": "",
+  "balance_before_cny": 58.31,
+  "balance_after_cny": 53.43,
+  "balance_delta_cny": 4.88,
+  "stopped_reason": null,
+  "reserve_cny": 0.5
+}

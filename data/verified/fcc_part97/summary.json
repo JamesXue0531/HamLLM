@@ -1,0 +1,116 @@
+{
+  "time_utc": "2026-11-20T21:58:12.855150+00:00",
+  "branch_intent": "data/fcc-part97",
+  "n_seeds": 1521,
+  "n_closed": 80,
+  "generate_raw": 1601,
+  "judge_raw": 1601,
+  "open_assembled": 1521,
+  "closed_assembled": 80,
+  "attempted_open": 1521,
+  "attempted_closed": 80,
+  "open_by_pool": {
+    "technician": {
+      "attempted": 409,
+      "verified": 402,
+      "unsure": 0,
+      "fail": 7
+    },
+    "general": {
+      "attempted": 423,
+      "verified": 414,
+      "unsure": 0,
+      "fail": 9
+    },
+    "extra": {
+      "attempted": 599,
+      "verified": 589,
+      "unsure": 0,
+      "fail": 10
+    },
+    "part97": {
+      "attempted": 90,
+      "verified": 84,
+      "unsure": 0,
+      "fail": 6
+    }
+  },
+  "closed_by_pool": {
+    "extra": {
+      "attempted": 30,
+      "verified": 26,
+      "unsure": 0,
+      "fail": 4
+    },
+    "part97": {
+      "attempted": 20,
+      "verified": 15,
+      "unsure": 0,
+      "fail": 5
+    },
+    "general": {
+      "attempted": 15,
+      "verified": 14,
+      "unsure": 0,
+      "fail": 1
+    },
+    "technician": {
+      "attempted": 15,
+      "verified": 15,
+      "unsure": 0,
+      "fail": 0
+    }
+  },
+  "closed_pool_mix": {
+    "extra": 30,
+    "part97": 20,
+    "general": 15,
+    "technician": 15
+  },
+  "error_types": {
+    "verdict:strict_explanation_error": 26,
+    "verdict:gold_match_failed": 4,
+    "verdict:fabrication": 2
+  },
+  "cost": {
+    "cap_cny": 25.0,
+    "cny_per_usd": 7.15,
+    "usd_total": 1.170884,
+    "cny_total": 8.3718,
+    "per_model": {
+      "deepseek-flash": {
+        "calls": 1602,
+        "input_tokens": 524024,
+        "output_tokens": 265439,
+        "usd": 0.237867,
+        "cny": 1.7007
+      },
+      "deepseek-v4-pro": {
+        "calls": 1601,
+        "input_tokens": 588320,
+        "output_tokens": 275114,
+        "usd": 0.933017,
+        "cny": 6.6711
+      }
+    },
+    "stopped": false,
+    "stop_reason": "",
+    "balance_before_cny": 58.31,
+    "balance_after_cny": 53.43,
+    "balance_delta_cny": 4.88,
+    "stopped_reason": null,
+    "reserve_cny": 0.5
+  },
+  "stopped_reason": null,
+  "paths": {
+    "seeds": "/workspace/hamllm/data/seeds/fcc_part97.jsonl",
+    "manifest": "/workspace/hamllm/data/seeds/fcc_part97_manifest.json",
+    "open": "/workspace/hamllm/data/verified/fcc_part97/open.jsonl",
+    "closed": "/workspace/hamllm/data/verified/fcc_part97/closed.jsonl",
+    "raw_generations": "/workspace/hamllm/data/verified/fcc_part97/raw_generations.jsonl",
+    "raw_judges": "/workspace/hamllm/data/verified/fcc_part97/raw_judges.jsonl",
+    "summary": "/workspace/hamllm/data/verified/fcc_part97/summary.json",
+    "cost": "/workspace/hamllm/data/verified/fcc_part97/cost.json",
+    "log": "/workspace/hamllm/logs/fcc_part97.log"
+  }
+}

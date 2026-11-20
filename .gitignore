@@ -5,3 +5,8 @@ data/raw/
 **/__pycache__/
 *.pyc
 .pytest_cache/
+
+# Corpus raw API dumps (keep locally for offline re-verdict; do not commit)
+data/verified/fcc_part97/raw_generations.jsonl
+data/verified/fcc_part97/raw_judges.jsonl
+data/verified/fcc_part97/partial*.jsonl

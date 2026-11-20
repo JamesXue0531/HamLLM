@@ -169,3 +169,50 @@ After rescoring the existing 250 Round-2 records (200 open-book + 50 closed-book
 
 测试：原 18 项 + 5 项规则 (b) 回归（含“逐步全过但模型判 fail”“VBE 0.45 V”“1000× 单位错误”“禁止网络”）全部通过，共 23。无 DeepSeek 调用。
 Tests: the original 18 plus 5 rule-(b) regressions (inconsistent overall verdicts, the 0.45 V VBE error, a 1000× unit error, and a no-network guard) all pass, 23 total. No DeepSeek calls.
+
+---
+
+## 13. FCC 题库 + Part 97 语料跑批 / FCC pool + Part 97 corpus run
+
+**时间 Time：** 2026-11-20 16:58 （America/New_York）。生成 `deepseek-flash`，评委 `deepseek-v4-pro`，非思考、非高峰，硬顶 ¥25.0，预留下限 ¥0.5。
+**Time:** 2026-11-20 16:58  (America/New_York). Generator `deepseek-flash`, judge `deepseek-v4-pro`, non-thinking, off-peak, hard cap ¥25.0, reserve ¥0.5.
+
+**题库版本 Pool versions：** 见 `data/seeds/fcc_part97_manifest.json`。Technician 2026–2030（2026-02-19 勘误）；General 2023–2027（第 6 次勘误 2026-02-04）；Extra 2024–2028（第 4 次勘误 2026-02-04）；47 CFR Part 97 eCFR 截至 2026-11-18。
+Source URLs are recorded in the manifest (NCVEC pool pages and eCFR Title 47 as of 2026-11-18).
+
+**停止原因 Stop reason：** completed
+
+**费用 Cost：** token 估算 ¥8.3718；钱包变动 ¥4.88（跑前 58.31 → 跑后 53.43）。
+**Cost:** token estimate ¥8.3718; wallet delta ¥4.88 (before 58.31 → after 53.43).
+
+**开卷（教学语料，提示含金标准）Open-book teaching corpus (gold in the prompt):**
+
+| 题库 Pool | 已跑 Attempted | 通过 Verified | 不确定 Unsure | 失败 Fail |
+| --- | ---: | ---: | ---: | ---: |
+| technician | 409 | 402 | 0 | 7 |
+| general | 423 | 414 | 0 | 9 |
+| extra | 599 | 589 | 0 | 10 |
+| part97 | 90 | 84 | 0 | 6 |
+| **合计 Total** | **1521** | **1489** | **0** | **32** |
+
+**闭卷抽检（金标准对生成模型隐藏）Closed-book holdout (gold withheld):**
+
+| 题库 Pool | 已跑 Attempted | 通过 Verified | 不确定 Unsure | 失败 Fail |
+| --- | ---: | ---: | ---: | ---: |
+| technician | 15 | 15 | 0 | 0 |
+| general | 15 | 14 | 0 | 1 |
+| extra | 30 | 26 | 0 | 4 |
+| part97 | 20 | 15 | 0 | 5 |
+| **合计 Total** | **80** | **70** | **0** | **10** |
+
+**错误类型 Error types：**
+- 开卷 32 条失败（可并存）：本地重算/严格数值检查 24，金标准匹配失败 3，评委逐步 fail 5。Closed-book 10 fails: gold_match 1, strict recompute 2, judge step fail 7, fabrication 2 (both closed Part 97).
+- `verdict:fabrication`: 2（均在闭卷 Part 97）
+- `verdict:gold_match_failed`: 4
+- `verdict:strict_explanation_error`: 26（部分可能是法规文本中的频段数字被 `strict_check` 误连）
+- 生成 JSON 失败 0；评委空/错误 0；`unsure` 0（每条都有可用逐步结果）。No generate JSON errors, no empty/failed judges, no unsure records.
+
+**账单说明 Billing note：** token 估算按缓存未命中非高峰标价（flash ¥1.7007 + v4-pro ¥6.6711 = ¥8.3718）。实际输入中约 359,552 / 1,112,344 tokens 为缓存命中，故钱包扣款更低（跑后即查 ¥4.88）。若稍后结算变动，以钱包为准。The token estimate assumes cache-miss off-peak rates; about 32% of input tokens were cache hits, so the wallet debit is lower. If the balance later settles, trust the wallet.
+
+**产物 Paths：** `data/verified/fcc_part97/open.jsonl`、`closed.jsonl`、`summary.json`、`cost.json`；原始评委应答（含失败/空正文，不入库）`raw_judges.jsonl`；种子与出处 `data/seeds/fcc_part97.jsonl`、`data/seeds/fcc_part97_manifest.json`。
+

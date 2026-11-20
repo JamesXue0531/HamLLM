@@ -40,7 +40,7 @@ def parse_ncvec(path: Path) -> list[dict]:
     # Question blocks end at ~~ or the next ID.
     pat = re.compile(
         r"^(?P<id>[TGE]\d[A-Z]\d{2})\s+\((?P<letter>[A-D])\)\s*(?P<refs>\[[^\]]+\])?\s*\n"
-        r"(?P<body>.*?)(?=^(?:[TGE]\d[A-Z]\d{2})\s+\(|\Z)",
+        r"(?P<body>.*?)(?=^(?:[TGE]\d[A-Z]\d{2})\b|\Z)",
         re.M | re.S,
     )
     items = []
@@ -65,7 +65,7 @@ def parse_ncvec(path: Path) -> list[dict]:
         current = None
         acc = []
         for ln in lines:
-            cm = re.match(r"^([A-D])\.\s+(.*)$", ln)
+            cm = re.match(r"^([A-D])\.\s*(.*)$", ln)
             if cm:
                 if current:
                     choices[current] = " ".join(acc).strip()
