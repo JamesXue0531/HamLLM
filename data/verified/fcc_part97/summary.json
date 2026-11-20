@@ -30,9 +30,9 @@
     },
     "part97": {
       "attempted": 90,
-      "verified": 87,
+      "verified": 90,
       "unsure": 0,
-      "fail": 3
+      "fail": 0
     }
   },
   "closed_by_pool": {
@@ -44,9 +44,9 @@
     },
     "part97": {
       "attempted": 20,
-      "verified": 5,
+      "verified": 14,
       "unsure": 0,
-      "fail": 15
+      "fail": 6
     },
     "general": {
       "attempted": 15,
@@ -68,9 +68,13 @@
     "technician": 15
   },
   "error_types": {
-    "verdict:gold_match_failed": 20,
+    "verdict:gold_match_failed": 4,
     "verdict:strict_explanation_error": 11,
-    "verdict:fabrication": 3
+    "gold_policy:wording_only": 13,
+    "verdict:fabrication": 3,
+    "gold_policy:contradiction": 1,
+    "verdict:official_text_contradicted": 1,
+    "gold_policy:unsure": 3
   },
   "cost": {
     "cap_cny": 25.0,
@@ -130,6 +134,19 @@
         "open:part97:strict_check_cleared": 6
       },
       "report": "/workspace/hamllm/data/verified/fcc_part97/verdict_rescore_review_items.json"
+    },
+    "james_gold_policy": {
+      "policy_time": "2026-11-20 17:11 America/New_York",
+      "n_changed": 12,
+      "why_counts": {
+        "wording_only_pass": 12
+      },
+      "by_mode_pool_why": {
+        "open:part97:wording_only_pass": 3,
+        "closed:part97:wording_only_pass": 9
+      },
+      "report": "/workspace/hamllm/data/verified/fcc_part97/verdict_rescore_james_gold_policy.json",
+      "rescored_at": "2026-11-20 17:23 "
     }
   }
 }

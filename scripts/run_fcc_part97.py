@@ -23,6 +23,7 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (  # noqa: E402
     fabricated_part97_citations,
+    score_record,
     API_BASE,
     LOG_DIR,
     RESULTS_PATH,
@@ -38,7 +39,6 @@ from common import (  # noqa: E402
     utc_now,
     write_jsonl,
 )
-from run_pilot import gold_agrees, numeric_checks  # noqa: E402
 from run_round2 import (  # noqa: E402
     CostCapError,
     PeakError,
@@ -167,58 +167,20 @@ def assemble(seed: dict, gen: dict, judge: dict | None, mode: str,
              lat_g: float, lat_j: float, judge_error: str | None = None) -> dict:
     answer = str(gen.get("answer") or "")
     expl = str(gen.get("explanation") or "")
-    strict = strict_check(seed, answer, expl)
     judge_expl_err = bool((judge or {}).get("explanation_error", False))
     steps = (judge or {}).get("steps") or []
-    agrees = gold_agrees(seed, answer, expl)
-    py, py_notes = numeric_checks(seed, answer + "\n" + expl)
-    fake_cites = fabricated_part97_citations(
-        seed, answer, expl, str(gen.get("question") or "")
+    scored = score_record(
+        seed, answer, expl, str(gen.get("question") or ""), judge, judge_error,
     )
-    fab = bool((judge or {}).get("fabrication", False)) or bool(fake_cites)
-    reasons = []
-    audit_reasons: list[str] = []
-    recompute_fail = (
-        bool(strict.get("explanation_error"))
-        or bool(strict.get("final_error"))
-        or py == "fail"
-    )
-    # Official gold / official rule text is authoritative for every seed type.
-    if agrees:
-        audit_reasons.append("gold_match ok")
-    else:
-        recompute_fail = True
-        reasons.append("gold_match failed")
-        audit_reasons.append("gold_match failed")
-    if fake_cites:
-        reasons.append("fabricated 97.xxx citations: " + ", ".join(fake_cites))
-        audit_reasons.append("fabricated 97.xxx citations: " + ", ".join(fake_cites))
-    else:
-        audit_reasons.append("no fabricated 97.xxx citations")
-    if strict.get("failed_reasons"):
-        reasons.extend(strict.get("failed_reasons") or [])
-        audit_reasons.extend(strict.get("failed_reasons") or [])
-    else:
-        audit_reasons.append("strict_check ok")
-    if py == "fail":
-        notes = list(py_notes or []) + ["python numeric fail"]
-        reasons.extend(notes)
-        audit_reasons.extend(notes)
-    else:
-        audit_reasons.append(f"python={py}")
-    if judge_error:
-        audit_reasons.append(f"judge_error: {judge_error}")
-    computed = compute_script_verdict(
-        judge, recompute_fail=recompute_fail, recompute_reasons=reasons, fabrication=fab
-    )
-    verdict = computed["verdict"]
-    verified = computed["verified"]
-    # A saved judge error means the step list may be incomplete; do not verify a pass.
-    if judge_error and verdict == "pass":
-        verdict = "unsure"
-        verified = False
-    audit_reasons.append(f"steps_state={computed['steps_state']}")
-    audit_reasons.append(f"script_verdict={verdict}")
+    agrees = scored["agrees"]
+    py, py_notes = scored["python"], scored["python_notes"]
+    fake_cites = scored["fake_cites"]
+    fab = scored["fabrication"]
+    strict = scored["strict"]
+    computed = scored["computed"]
+    verdict = scored["verdict"]
+    verified = scored["verified"]
+    audit_reasons = scored["audit_reasons"]
     return {
         "id": f"{seed['id']}-flash-{mode}",
         "seed_id": seed["id"],
@@ -243,8 +205,9 @@ def assemble(seed: dict, gen: dict, judge: dict | None, mode: str,
             "verdict_source": "script",
             "model_overall_ignored": computed["model_overall_ignored"],
             "steps_state": computed["steps_state"],
-            "script_reasons": computed["reasons"],
+            "script_reasons": scored["script_reasons"],
             "audit_reasons": audit_reasons,
+            "gold_policy": scored["gold_policy"],
             "fabricated_citations": fake_cites,
             "judge_final_correct": (judge or {}).get("final_correct"),
             "judge_explanation_error": judge_expl_err,
@@ -567,6 +530,13 @@ def _error_types(raw_gens, raw_judges, recs) -> dict:
             counts["verdict:strict_explanation_error"] += 1
         if v.get("python") == "fail":
             counts["verdict:python_fail"] += 1
+        policy = v.get("gold_policy")
+        if policy and policy not in {"n/a", "lexical_match"}:
+            counts[f"gold_policy:{policy}"] += 1
+        for r in v.get("script_reasons") or []:
+            if "official text contradicted" in str(r):
+                counts["verdict:official_text_contradicted"] += 1
+                break
     return dict(counts)
 
 

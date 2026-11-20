@@ -192,8 +192,8 @@ Source URLs are recorded in the manifest (NCVEC pool pages and eCFR Title 47 as 
 | technician | 409 | 406 | 0 | 3 |
 | general | 423 | 416 | 0 | 7 |
 | extra | 599 | 592 | 0 | 7 |
-| part97 | 90 | 87 | 0 | 3 |
-| **合计 Total** | **1521** | **1501** | **0** | **20** |
+| part97 | 90 | 90 | 0 | 0 |
+| **合计 Total** | **1521** | **1504** | **0** | **17** |
 
 **闭卷抽检（金标准对生成模型隐藏）Closed-book holdout (gold withheld):**
 
@@ -202,15 +202,18 @@ Source URLs are recorded in the manifest (NCVEC pool pages and eCFR Title 47 as 
 | technician | 15 | 15 | 0 | 0 |
 | general | 15 | 14 | 0 | 1 |
 | extra | 30 | 26 | 0 | 4 |
-| part97 | 20 | 5 | 0 | 15 |
-| **合计 Total** | **80** | **60** | **0** | **20** |
+| part97 | 20 | 14 | 0 | 6 |
+| **合计 Total** | **80** | **69** | **0** | **11** |
 
-**错误类型 Error types（离线重判后 After offline rescores）：**
-- 开卷 20 条失败；闭卷 20 条失败。Open 20 fails; closed 20 fails.
-- `verdict:fabrication`: 3（2 条原评委标记的闭卷 Part 97，外加 1 条脚本自动查出的假条款号 `97.301`，该条先前已因金标准失败）
-- `verdict:gold_match_failed`: 20
-- `verdict:strict_explanation_error`: 11（真实算术/单位问题保留，如 VBE 0.45 V、1000× 数量级；法规频段/并列数字误连已修）
-- 生成 JSON 失败 0；评委空/错误 0；`unsure` 0。每条记录都有 `audit_reasons`（含通过的记录）。No generate JSON errors, no empty/failed judges, no unsure records. Every record, including passes, stores `audit_reasons`.
+**错误类型 Error types（离线重判后 After offline rescores，含 James 金标准政策 / including the James gold policy rescore）：**
+- 开卷 17 条失败；闭卷 11 条失败。Open 17 fails; closed 11 fails. Technician / General / Extra 数量未因本轮政策改变。Exam-pool counts are unchanged by this policy.
+- `verdict:fabrication`: 3
+- `verdict:gold_match_failed`: 4（均为非法规考试题，仍需字面金标准 / exam items only; regulation wording-only is no longer this tag）
+- `verdict:strict_explanation_error`: 11（真实算术/单位问题保留，如 VBE 0.45 V、1000× 数量级）
+- `gold_policy:wording_only`: 13（12 条因此由 fail 改 pass；1 条闭卷 `97.305-a-v` 仍因假条款号 `97.301` 失败）
+- `gold_policy:unsure`: 3（均已因评委步骤 fail 或编造保持 `fail`，fail 优先于 unsure）
+- `gold_policy:contradiction`: 1（闭卷 `97.307-a-f-2`，原先已因编造失败，判定未变）
+- 生成 JSON 失败 0；评委空/错误 0；记录级 `unsure` 0。每条记录都有 `audit_reasons`。No generate JSON errors, no empty/failed judges, no record-level unsure. Every record stores `audit_reasons`.
 
 **离线重判 1 — 金标准规则恢复 / Offline rescore 1 — gold-match rule restored（commit `9024f2a`）：**
 法规题与官方正文不符曾只记日志、不判失败；James 未批准。已恢复为必须 `fail`。**因此改变 13 条**（开卷 Part 97 3；闭卷 Part 97 10），全部 `pass`→`fail`。当时未改 `strict_check`。清单：`verdict_rescore_gold_match.json`。
@@ -223,6 +226,19 @@ Restored official-text mismatch to fail. **13 records** changed (open Part 97: 3
 4. 离线测试覆盖：法规金标准不符、假条款 `97.999z`、`judge_error`→`unsure`、`pick_closed_seeds`、紧邻 “Question Deleted” 的 NCVEC 解析。
 清单：`data/verified/fcc_part97/verdict_rescore_review_items.json`。未再调用 API。
 strict_check false positives from joined claims / band-width conversions: **15 records** flipped fail→pass (open only). Citation auto-check: 0 verdict changes, 1 extra flag on an already-failed record. Audit reasons stored on every record.
+
+
+**离线重判 3 — James 法规金标准政策 + 共用 `score_record` / Offline rescore 3 — James regulation gold policy + shared `score_record`（2026-11-20 17:24 America/New_York，本提交 / this commit）：**
+James 于 2026-11-20 17:11 America/New_York 决定：法规 / Part 97（开卷与闭卷）不必与金标准正文完全一致。仅措辞或形式不同不判失败；与官方正文的真实矛盾仍判失败（错误数字、年龄、功率、频率/频段、may vs must-not / 允许 vs 禁止、答成另一条规则）。伪造的 97.xxx 条款号与非法规题规则不变。这是一条写明的规则（`REGULATION_GOLD_POLICY` + `regulation_contradictions`），不是从前那种静默例外，也不是简单拿掉 `gold_match`。若自动检查与已保存的评委步骤仍无法区分「仅措辞不同」与「真实矛盾」，则金标准方面记 `unsure`，记录不得标为通过（fail 仍优先于 unsure）。
+James (2026-11-20 17:11 America/New_York): regulation items do not need to match gold exactly. Wording-only differences pass; real contradictions fail via an explicit automatic check. Fabricated 97.xxx and non-regulation gold_match are unchanged. If the distinction cannot be made, mark unsure rather than pass.
+
+三份 `assemble`（`run_pilot` / `run_round2` / `run_fcc_part97`）现都调用 `common.score_record`。`tests/test_assemble_parity.py`（测试工程师撰写，16 例，未改文件）现已全绿：假条款号一律 fail；无评委步骤时按 verdict-fix 规则为 unsure（有硬失败或伪造则仍 fail）。顺带修复非阻塞项：`97.5 MHz` 不再被当成条款号；`97.999z` 仍会抓住。报表模块拆分未做。
+All three assemblers now call `common.score_record`. The unedited parity test (16 cases, by 测试工程师) is green. `97.5 MHz` is no longer a fake citation. The rescore/report file split was skipped.
+
+**因此改变 12 条，全部 `fail`→`pass`，原因均为 `wording_only_pass`（自动检查未发现与官方正文的矛盾，且评委步骤全部通过）。** 开卷 Part 97 3（`97.301-c-d`、`97.301-e`、`97.305-i-v`）；闭卷 Part 97 9（`97.21-i-c`、`97.119-f-g`、`97.213`、`97.407-d`、`97.109`、`97.311`、`97.401`、`97.513`、`97.303-a-e`）。Technician / General / Extra 开闭卷均 0 变化。没有 pass→fail。清单：`data/verified/fcc_part97/verdict_rescore_james_gold_policy.json`。未再调用 API。
+**12 records** flipped fail→pass (wording-only). No other verdict changes. Report path above. No API calls.
+
+开卷合计 1521 / 通过 1504 / 不确定 0 / 失败 17（Part 97：90 / 90 / 0 / 0）。闭卷合计 80 / 69 / 0 / 11（Part 97：20 / 14 / 0 / 11 中的 6 条失败仍因编造、评委步骤失败或非本政策问题）。Before（本轮之前，即评审项重判后）：开卷 1501 / 0 / 20，闭卷 60 / 0 / 20。
 
 **账单说明 Billing note：** token 估算按缓存未命中非高峰标价（flash ¥1.7007 + v4-pro ¥6.6711 = ¥8.3718）。实际输入中约 359,552 / 1,112,344 tokens 为缓存命中，故钱包扣款更低（跑后即查 ¥4.88）。若稍后结算变动，以钱包为准。The token estimate assumes cache-miss off-peak rates; about 32% of input tokens were cache hits, so the wallet debit is lower. If the balance later settles, trust the wallet.
 

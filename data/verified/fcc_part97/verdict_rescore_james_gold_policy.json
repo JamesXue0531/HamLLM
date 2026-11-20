@@ -1,0 +1,485 @@
+{
+  "reason": "James 2026-11-20 17:11 America/New_York: regulation / Part 97 wording or form difference from official gold is not a fail; explicit automatic contradiction check (numbers, ages, power, frequencies/bands, may vs must-not) still fails; if wording-only cannot be distinguished, mark unsure not pass. Also extract shared score_record used by all three assemble functions; 97.5 MHz is not a citation.",
+  "policy_time": "2026-11-20 17:11 America/New_York",
+  "offline": true,
+  "api_called": false,
+  "n_changed": 12,
+  "why_counts": {
+    "wording_only_pass": 12
+  },
+  "by_mode_pool_why": {
+    "open:part97:wording_only_pass": 3,
+    "closed:part97:wording_only_pass": 9
+  },
+  "before": {
+    "open": {
+      "by_pool": {
+        "technician": {
+          "attempted": 409,
+          "verified": 406,
+          "unsure": 0,
+          "fail": 3
+        },
+        "general": {
+          "attempted": 423,
+          "verified": 416,
+          "unsure": 0,
+          "fail": 7
+        },
+        "extra": {
+          "attempted": 599,
+          "verified": 592,
+          "unsure": 0,
+          "fail": 7
+        },
+        "part97": {
+          "attempted": 90,
+          "verified": 87,
+          "unsure": 0,
+          "fail": 3
+        }
+      },
+      "totals": {
+        "attempted": 1521,
+        "verified": 1501,
+        "unsure": 0,
+        "fail": 20
+      }
+    },
+    "closed": {
+      "by_pool": {
+        "extra": {
+          "attempted": 30,
+          "verified": 26,
+          "unsure": 0,
+          "fail": 4
+        },
+        "part97": {
+          "attempted": 20,
+          "verified": 5,
+          "unsure": 0,
+          "fail": 15
+        },
+        "general": {
+          "attempted": 15,
+          "verified": 14,
+          "unsure": 0,
+          "fail": 1
+        },
+        "technician": {
+          "attempted": 15,
+          "verified": 15,
+          "unsure": 0,
+          "fail": 0
+        }
+      },
+      "totals": {
+        "attempted": 80,
+        "verified": 60,
+        "unsure": 0,
+        "fail": 20
+      }
+    }
+  },
+  "after": {
+    "open": {
+      "by_pool": {
+        "technician": {
+          "attempted": 409,
+          "verified": 406,
+          "unsure": 0,
+          "fail": 3
+        },
+        "general": {
+          "attempted": 423,
+          "verified": 416,
+          "unsure": 0,
+          "fail": 7
+        },
+        "extra": {
+          "attempted": 599,
+          "verified": 592,
+          "unsure": 0,
+          "fail": 7
+        },
+        "part97": {
+          "attempted": 90,
+          "verified": 90,
+          "unsure": 0,
+          "fail": 0
+        }
+      },
+      "totals": {
+        "attempted": 1521,
+        "verified": 1504,
+        "unsure": 0,
+        "fail": 17
+      }
+    },
+    "closed": {
+      "by_pool": {
+        "extra": {
+          "attempted": 30,
+          "verified": 26,
+          "unsure": 0,
+          "fail": 4
+        },
+        "part97": {
+          "attempted": 20,
+          "verified": 14,
+          "unsure": 0,
+          "fail": 6
+        },
+        "general": {
+          "attempted": 15,
+          "verified": 14,
+          "unsure": 0,
+          "fail": 1
+        },
+        "technician": {
+          "attempted": 15,
+          "verified": 15,
+          "unsure": 0,
+          "fail": 0
+        }
+      },
+      "totals": {
+        "attempted": 80,
+        "verified": 69,
+        "unsure": 0,
+        "fail": 11
+      }
+    }
+  },
+  "unchanged_pools": "technician, general, extra (open and closed): no verdict changes",
+  "prior_rescores": {
+    "gold_match_restore_9024f2a": 13,
+    "strict_check_d9ea944": 15
+  },
+  "changed": [
+    {
+      "id": "fcc-part97-97.301-c-d-flash-open",
+      "seed_id": "fcc-part97-97.301-c-d",
+      "mode": "open",
+      "pool": "part97",
+      "type": "regulation",
+      "is_regulation": true,
+      "old_verified": false,
+      "new_verified": true,
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "gold_match": false,
+      "gold_policy": "wording_only",
+      "why": "wording_only_pass",
+      "old_reasons": [
+        "gold_match failed"
+      ],
+      "new_reasons": [],
+      "audit_reasons": [
+        "gold wording or form differs; no official-text contradiction (James 2026-11-20 17:11 America/New_York policy)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.301-e-flash-open",
+      "seed_id": "fcc-part97-97.301-e",
+      "mode": "open",
+      "pool": "part97",
+      "type": "regulation",
+      "is_regulation": true,
+      "old_verified": false,
+      "new_verified": true,
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "gold_match": false,
+      "gold_policy": "wording_only",
+      "why": "wording_only_pass",
+      "old_reasons": [
+        "gold_match failed"
+      ],
+      "new_reasons": [],
+      "audit_reasons": [
+        "gold wording or form differs; no official-text contradiction (James 2026-11-20 17:11 America/New_York policy)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.305-i-v-flash-open",
+      "seed_id": "fcc-part97-97.305-i-v",
+      "mode": "open",
+      "pool": "part97",
+      "type": "regulation",
+      "is_regulation": true,
+      "old_verified": false,
+      "new_verified": true,
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "gold_match": false,
+      "gold_policy": "wording_only",
+      "why": "wording_only_pass",
+      "old_reasons": [
+        "gold_match failed"
+      ],
+      "new_reasons": [],
+      "audit_reasons": [
+        "gold wording or form differs; no official-text contradiction (James 2026-11-20 17:11 America/New_York policy)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.21-i-c-flash-closed",
+      "seed_id": "fcc-part97-97.21-i-c",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "is_regulation": true,
+      "old_verified": false,
+      "new_verified": true,
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "gold_match": false,
+      "gold_policy": "wording_only",
+      "why": "wording_only_pass",
+      "old_reasons": [
+        "gold_match failed"
+      ],
+      "new_reasons": [],
+      "audit_reasons": [
+        "gold wording or form differs; no official-text contradiction (James 2026-11-20 17:11 America/New_York policy)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.119-f-g-flash-closed",
+      "seed_id": "fcc-part97-97.119-f-g",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "is_regulation": true,
+      "old_verified": false,
+      "new_verified": true,
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "gold_match": false,
+      "gold_policy": "wording_only",
+      "why": "wording_only_pass",
+      "old_reasons": [
+        "gold_match failed"
+      ],
+      "new_reasons": [],
+      "audit_reasons": [
+        "gold wording or form differs; no official-text contradiction (James 2026-11-20 17:11 America/New_York policy)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.213-flash-closed",
+      "seed_id": "fcc-part97-97.213",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "is_regulation": true,
+      "old_verified": false,
+      "new_verified": true,
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "gold_match": false,
+      "gold_policy": "wording_only",
+      "why": "wording_only_pass",
+      "old_reasons": [
+        "gold_match failed"
+      ],
+      "new_reasons": [],
+      "audit_reasons": [
+        "gold wording or form differs; no official-text contradiction (James 2026-11-20 17:11 America/New_York policy)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.407-d-flash-closed",
+      "seed_id": "fcc-part97-97.407-d",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "is_regulation": true,
+      "old_verified": false,
+      "new_verified": true,
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "gold_match": false,
+      "gold_policy": "wording_only",
+      "why": "wording_only_pass",
+      "old_reasons": [
+        "gold_match failed"
+      ],
+      "new_reasons": [],
+      "audit_reasons": [
+        "gold wording or form differs; no official-text contradiction (James 2026-11-20 17:11 America/New_York policy)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.109-flash-closed",
+      "seed_id": "fcc-part97-97.109",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "is_regulation": true,
+      "old_verified": false,
+      "new_verified": true,
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "gold_match": false,
+      "gold_policy": "wording_only",
+      "why": "wording_only_pass",
+      "old_reasons": [
+        "gold_match failed"
+      ],
+      "new_reasons": [],
+      "audit_reasons": [
+        "gold wording or form differs; no official-text contradiction (James 2026-11-20 17:11 America/New_York policy)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.311-flash-closed",
+      "seed_id": "fcc-part97-97.311",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "is_regulation": true,
+      "old_verified": false,
+      "new_verified": true,
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "gold_match": false,
+      "gold_policy": "wording_only",
+      "why": "wording_only_pass",
+      "old_reasons": [
+        "gold_match failed"
+      ],
+      "new_reasons": [],
+      "audit_reasons": [
+        "gold wording or form differs; no official-text contradiction (James 2026-11-20 17:11 America/New_York policy)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.401-flash-closed",
+      "seed_id": "fcc-part97-97.401",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "is_regulation": true,
+      "old_verified": false,
+      "new_verified": true,
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "gold_match": false,
+      "gold_policy": "wording_only",
+      "why": "wording_only_pass",
+      "old_reasons": [
+        "gold_match failed"
+      ],
+      "new_reasons": [],
+      "audit_reasons": [
+        "gold wording or form differs; no official-text contradiction (James 2026-11-20 17:11 America/New_York policy)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.513-flash-closed",
+      "seed_id": "fcc-part97-97.513",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "is_regulation": true,
+      "old_verified": false,
+      "new_verified": true,
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "gold_match": false,
+      "gold_policy": "wording_only",
+      "why": "wording_only_pass",
+      "old_reasons": [
+        "gold_match failed"
+      ],
+      "new_reasons": [],
+      "audit_reasons": [
+        "gold wording or form differs; no official-text contradiction (James 2026-11-20 17:11 America/New_York policy)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ]
+    },
+    {
+      "id": "fcc-part97-97.303-a-e-flash-closed",
+      "seed_id": "fcc-part97-97.303-a-e",
+      "mode": "closed",
+      "pool": "part97",
+      "type": "regulation",
+      "is_regulation": true,
+      "old_verified": false,
+      "new_verified": true,
+      "old_verdict": "fail",
+      "new_verdict": "pass",
+      "gold_match": false,
+      "gold_policy": "wording_only",
+      "why": "wording_only_pass",
+      "old_reasons": [
+        "gold_match failed"
+      ],
+      "new_reasons": [],
+      "audit_reasons": [
+        "gold wording or form differs; no official-text contradiction (James 2026-11-20 17:11 America/New_York policy)",
+        "no fabricated 97.xxx citations",
+        "strict_check ok",
+        "python=na",
+        "steps_state=pass",
+        "script_verdict=pass"
+      ]
+    }
+  ]
+}

@@ -230,6 +230,7 @@ _UNIT_TO_SI = {
     "v": ("V", 1.0),
     "mv": ("V", 1e-3),
     "w": ("P", 1.0),
+    "kw": ("P", 1e3),
     "mw": ("P", 1e-3),
     "ohm": ("R", 1.0),
     "ohms": ("R", 1.0),
@@ -250,7 +251,7 @@ _UNIT_TO_SI = {
 _NUM_RE = re.compile(
     r"(?P<val>[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*"
     r"(?P<unit>GHz|MHz|kHz|Hz|mH|uH|µH|μH|nH|H|pF|nF|uF|µF|μF|mF|F|mA|uA|µA|μA|A|"
-    r"mV|V|mW|W|kohms|kOhms|kΩ|kω|kohm|Ohms|ohms|Ohm|ohm|Ω|ω|dBm|dB|deg|°)?"
+    r"mV|V|kW|mW|W|kohms|kOhms|kΩ|kω|kohm|Ohms|ohms|Ohm|ohm|Ω|ω|dBm|dB|deg|°)?"
 )
 
 
@@ -391,7 +392,10 @@ def si_farad(C: float) -> str:
 
 
 
-_PART97_CITE_RE = re.compile(r"\b97\.\d+[a-z]?\b", re.I)
+_PART97_CITE_RE = re.compile(
+    r"\b97\.\d+[a-z]?\b(?!\s*(?:GHz|MHz|kHz|Hz|mW|kW)\b)",
+    re.I,
+)
 
 
 def _normalize_part97_haystack(text: str) -> str:
@@ -433,6 +437,662 @@ def fabricated_part97_citations(seed: dict, *texts: str) -> list[str]:
         if not _citation_in_source(c, haystack):
             missing.append(c)
     return missing
+
+
+def text_overlap(a: str, b: str) -> float:
+    def toks(s: str) -> set[str]:
+        s = s.lower()
+        s = re.sub(r"[^a-z0-9\u4e00-\u9fff.+-]+", " ", s)
+        return {t for t in s.split() if len(t) > 1}
+    A, B = toks(a), toks(b)
+    if not A or not B:
+        return 0.0
+    return len(A & B) / len(A)
+
+
+def numeric_checks(seed: dict, text: str) -> tuple[str, list[str]]:
+    gold = seed.get("gold_values") or {}
+    if not gold:
+        return "na", []
+    if seed.get("type") == "fault" or seed.get("circuit_kind") == "fault":
+        # Fault gold is a diagnosis; seed numbers are context only.
+        return "na", []
+    qs = parse_quantities(text)
+    notes = []
+    failed = 0
+    checked = 0
+    mapping = [
+        ("f0_hz", "f", 0.08),
+        ("Zin_ohm", "R", 0.12),
+        ("L_h", "L", 0.12),
+        ("C_f", "C", 0.15),
+        ("Vb_v", "V", 0.12),
+        ("Ve_v", "V", 0.12),
+        ("Vc_v", "V", 0.12),
+        ("Ic_a", "I", 0.15),
+    ]
+    # For voltages, multiple V values exist; use closest_value
+    used_kinds_count = {}
+    for key, kind, tol in mapping:
+        if key not in gold:
+            continue
+        expected = float(gold[key])
+        got = closest_value(qs, kind, expected)
+        if got is None and kind == "I" and expected != 0:
+            # maybe written as mA already parsed; or missing
+            checked += 1
+            failed += 1
+            notes.append(f"{key}: not found (expected {expected})")
+            continue
+        if got is None:
+            # optional if many voltages and parser missed units
+            continue
+        checked += 1
+        if not within_tol(got, expected, rel=tol):
+            failed += 1
+            notes.append(f"{key}: got {got} expected {expected}")
+        used_kinds_count[kind] = used_kinds_count.get(kind, 0) + 1
+    if checked == 0:
+        # qualitative gold only? if gold_values exist, require at least one number
+        if any(k.endswith("_hz") or k.endswith("_a") or k.endswith("_v") or k.endswith("_ohm") for k in gold):
+            return "fail", ["no comparable numeric quantities found"]
+        return "na", []
+    return ("pass" if failed == 0 else "fail"), notes
+
+
+_WORD_NUM = {
+    "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
+    "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
+    "零": "0", "一": "1", "二": "2", "两": "2", "三": "3", "四": "4", "五": "5",
+    "六": "6", "七": "7", "八": "8", "九": "9", "十": "10",
+}
+
+
+def _normalize_words(s: str) -> str:
+    out = s.lower()
+    for w, n in _WORD_NUM.items():
+        out = re.sub(rf"\b{w}\b", n, out)
+    return out
+
+
+def gold_agrees(seed: dict, answer: str, explanation: str) -> bool:
+    text = f"{answer}\n{explanation}"
+    if seed.get("gold_values"):
+        status, _ = numeric_checks(seed, text)
+        if status == "pass":
+            return True
+        if status == "fail" and seed.get("category") == "circuit":
+            return False
+    gold = seed.get("gold_answer") or ""
+    gold_body = re.sub(r"^[A-D]\.\s*", "", gold.strip())
+    ov = text_overlap(gold_body, text)
+    if ov >= 0.35:
+        return True
+    def cjk_ratio(a: str, b: str) -> float:
+        A = {ch for ch in a if "\u4e00" <= ch <= "\u9fff"}
+        B = {ch for ch in b if "\u4e00" <= ch <= "\u9fff"}
+        if not A:
+            return 0.0
+        return len(A & B) / len(A)
+    if cjk_ratio(answer, gold_body) >= 0.6 or cjk_ratio(gold_body, answer) >= 0.45:
+        return True
+    # Short answers like "4" or "3" or "1μV": most answer tokens appear in the gold.
+    if text_overlap(answer, gold_body) >= 0.7:
+        return True
+    compact_gold = re.sub(r"\s+", "", gold_body.lower())
+    compact_text = re.sub(r"\s+", "", text.lower())
+    if len(compact_gold) >= 8 and compact_gold[:20] in compact_text:
+        return True
+    if len(compact_text) >= 6 and (compact_text[:24] in compact_gold or compact_gold in compact_text):
+        return True
+    m = re.match(r"^([A-D])\.", gold.strip())
+    if m:
+        letter = m.group(1)
+        # Closed-book MC answers are often just the letter ("A" or "A.").
+        if re.match(rf"^(?:选项\s*)?{letter}(?:\s*[.、．)）]|\s*$)", (answer or "").strip(), re.I):
+            return True
+        if ov >= 0.2 and re.search(
+            rf"\b{letter}\b|选项\s*{letter}|正确答案\s*{letter}|故正确答案为\s*{letter}",
+            text,
+            re.I,
+        ):
+            return True
+    # Distinctive numeric agreement (modulation index 3, 4 flip-flops, 1 uV, etc.)
+    gnorm = _normalize_words(gold_body)
+    anorm = _normalize_words(answer)
+    gold_nums = re.findall(r"\d+(?:\.\d+)?", gnorm)
+    ans_nums = re.findall(r"\d+(?:\.\d+)?", anorm)
+    if ans_nums and gold_nums:
+        if len(set(ans_nums)) == 1 and ans_nums[0] in gold_nums and len(set(gold_nums)) <= 4:
+            return True
+    # quantities with units
+    gq = parse_quantities(gold_body)
+    aq = parse_quantities(answer)
+    if gq and aq:
+        hits = 0
+        for kind, ev in gq:
+            got = closest_value(aq, kind, ev)
+            if got is not None and within_tol(got, ev, rel=0.08):
+                hits += 1
+        if hits and hits >= max(1, len({k for k, _ in gq}) - 1):
+            return True
+    return ov >= 0.5
+
+
+
+# --- Official scoring (shared by run_pilot, run_round2, run_fcc_part97) ---
+
+REGULATION_GOLD_POLICY = (
+    "James (2026-11-20 17:11 America/New_York): For regulation / Part 97 items "
+    "(open or closed book), a wording or form difference from the official gold "
+    "text is not a fail. A real contradiction with the official text is a fail: "
+    "a wrong number, age, power, frequency or band, a reversed permission "
+    "(may vs must-not / permitted vs prohibited), or a different answer. "
+    "Fabricated 97.xxx citations still fail. Non-regulation items still require "
+    "gold_agrees. If wording-only vs contradiction cannot be determined, the "
+    "gold aspect is unsure and the record is not verified."
+)
+
+
+def is_regulation_seed(seed: dict) -> bool:
+    if (seed.get("type") or "") == "regulation":
+        return True
+    if (seed.get("pool") or "") == "part97":
+        return True
+    sid = str(seed.get("id") or "")
+    return sid.startswith("fcc-part97-") or str(seed.get("source_id") or "").startswith("97.")
+
+
+def official_regulation_text(seed: dict) -> str:
+    return "\n".join(
+        [
+            str(seed.get("heading") or ""),
+            str(seed.get("source_text") or ""),
+            str(seed.get("gold_answer") or ""),
+        ]
+    )
+
+
+_STOP = {
+    "the", "a", "an", "and", "or", "of", "to", "in", "for", "on", "that", "this",
+    "with", "from", "by", "as", "is", "are", "be", "been", "being", "was", "were",
+    "it", "its", "at", "if", "not", "no", "may", "must", "shall", "than", "then",
+    "station", "amateur", "operator", "section", "part", "rule", "rules", "the",
+}
+
+_OUT_OF_SCOPE = re.compile(
+    r"\b(advertising rates?|commercial broadcast|broadcast network|stock trade|"
+    r"cellular telephone|cellphone|for[- ]profit telephone|tariff schedule)\b",
+    re.I,
+)
+
+_PROHIBIT = re.compile(
+    r"\b(must not|may not|shall not|is not permitted|are not permitted|"
+    r"is prohibited|are prohibited|prohibited|is not authorized|"
+    r"are not authorized|not authorized|forbidden|must never|nor shall|"
+    r"is not allowed|are not allowed|not allowed|"
+    r"no\b.{0,80}?\b(?:may|shall|can|is allowed|are allowed))\b",
+    re.I,
+)
+_PERMIT = re.compile(
+    r"\b(may(?!\s+not)|is permitted|are permitted|is allowed|are allowed|"
+    r"is authorized|are authorized)\b",
+    re.I,
+)
+_POLAR_EXCEPT = re.compile(r"\b(except|unless|other than|provided that)\b", re.I)
+
+_CONSTRAINT = re.compile(
+    r"(?P<kind>at\s+least|not\s+less\s+than|minimum(?:\s+of)?|at\s+most|"
+    r"not\s+more\s+than|no\s+more\s+than|not\s+to\s+exceed|not\s+exceed|"
+    r"maximum(?:\s+of)?|limited\s+to|must\s+be|shall\s+be|"
+    r"not\s+younger\s+than|up\s+to|team\s+of(?:\s+at\s+least)?)\s+"
+    r"(?P<val>\d+(?:\.\d+)?)\s*"
+    r"(?P<unit>years?(?:\s+old)?|year\s+old|ves?|examiners?|kW|W|watts?|"
+    r"GHz|MHz|kHz|Hz|dB|km|m|meters?)?",
+    re.I,
+)
+
+_RANGE = re.compile(
+    r"(?P<lo>\d+(?:\.\d+)?)\s*[-–—]\s*(?P<hi>\d+(?:\.\d+)?)\s*"
+    r"(?P<unit>GHz|MHz|kHz|Hz)?",
+    re.I,
+)
+
+_AGE = re.compile(
+    r"(?P<val>\d+(?:\.\d+)?)\s*(?:years?(?:\s+of\s+age)?(?:\s+or\s+older)?|year\s+old)",
+    re.I,
+)
+
+
+def _content_tokens(text: str) -> set[str]:
+    words = re.findall(r"[a-z]{4,}", (text or "").lower())
+    return {w for w in words if w not in _STOP}
+
+
+def _unit_kind(unit: str | None) -> str:
+    u = (unit or "").lower().replace(" ", "")
+    if u in {"year", "years", "yearold", "yearsold"}:
+        return "age"
+    if u in {"ve", "ves", "examiner", "examiners"}:
+        return "count"
+    if u in {"kw", "w", "watt", "watts"}:
+        return "P"
+    if u in {"ghz", "mhz", "khz", "hz"}:
+        return "f"
+    if u in {"db"}:
+        return "dB"
+    if u in {"km", "m", "meter", "meters"}:
+        return "len"
+    return u or "num"
+
+
+def _si(val: float, unit: str | None) -> float:
+    u = (unit or "").lower()
+    scale = {
+        "ghz": 1e9, "mhz": 1e6, "khz": 1e3, "hz": 1.0,
+        "kw": 1e3, "w": 1.0, "watt": 1.0, "watts": 1.0,
+        "km": 1e3, "m": 1.0, "meter": 1.0, "meters": 1.0,
+    }.get(u, 1.0)
+    return val * scale
+
+
+def _extract_constraints(text: str) -> list[tuple[str, float, str]]:
+    out = []
+    for m in _CONSTRAINT.finditer(text or ""):
+        kind = m.group("kind").lower()
+        val = float(m.group("val"))
+        unit = m.group("unit") or ""
+        bucket = "min" if re.search(r"least|minimum|less than|younger|team", kind) else "max"
+        if re.search(r"must\s+be|shall\s+be", kind) and "least" not in kind:
+            bucket = "eq"
+        out.append((bucket, _si(val, unit), _unit_kind(unit)))
+    for m in _AGE.finditer(text or ""):
+        out.append(("age", float(m.group("val")), "age"))
+    return out
+
+
+def _nearby_freq_unit(text: str, pos: int) -> str:
+    """Prefer an explicit unit on the range; else the last GHz/MHz/kHz/Hz in the prior 250 chars (table headers)."""
+    before = (text or "")[max(0, pos - 250) : pos]
+    found = re.findall(r"\b(GHz|MHz|kHz|Hz)\b", before, re.I)
+    return found[-1] if found else ""
+
+
+def _extract_ranges(text: str) -> list[tuple[float, float, str]]:
+    ranges = []
+    for m in _RANGE.finditer(text or ""):
+        lo, hi = float(m.group("lo")), float(m.group("hi"))
+        if lo >= hi:
+            continue
+        # Skip arithmetic "width 146 - 144" / "5.85 - 5.83 =".
+        start, end = m.start(), m.end()
+        around = (text or "")[max(0, start - 12) : end + 8].lower()
+        if "width" in around or re.search(r"=\s*$", around) or "= " in around[end - start :]:
+            continue
+        unit = m.group("unit") or _nearby_freq_unit(text or "", start)
+        ranges.append((_si(lo, unit or None), _si(hi, unit or None), _unit_kind(unit) if unit else "raw"))
+    return ranges
+
+
+def _close_pair(a: float, b: float, c: float, d: float) -> bool:
+    span = max(abs(c), abs(d), 1e-18)
+    return abs(a - c) / span <= 0.01 and abs(b - d) / span <= 0.01
+
+
+def _range_matches(got: tuple[float, float, str], official: list[tuple[float, float, str]]) -> bool:
+    glo, ghi, gk = got
+    for olo, ohi, ok in official:
+        if gk == "f" and ok == "f":
+            if _close_pair(glo, ghi, olo, ohi):
+                return True
+        elif gk == ok and gk != "raw":
+            if _close_pair(glo, ghi, olo, ohi):
+                return True
+        elif gk == "raw" or ok == "raw":
+            # Same bare numbers, or one side is Hz and the other is still in MHz/kHz digits.
+            if _close_pair(glo, ghi, olo, ohi):
+                return True
+            for scale in (1e3, 1e6, 1e9, 1e-3, 1e-6, 1e-9):
+                if _close_pair(glo, ghi, olo * scale, ohi * scale) or _close_pair(
+                    glo * scale, ghi * scale, olo, ohi
+                ):
+                    return True
+    return False
+
+
+def _sentences(text: str) -> list[str]:
+    parts = re.split(r"(?<=[.;:\n])\s+", text or "")
+    return [p.strip() for p in parts if p.strip()]
+
+
+def _sentence_polarity(sent: str) -> str | None:
+    """Return 'pro', 'perm', 'mixed', or None.
+
+    Legal English "No VE may administer…" is a prohibition, not a permission.
+    A sentence that both forbids and allows (may not regularly, but may
+    occasionally) is mixed and is not used as a polarity witness.
+    """
+    if not sent:
+        return None
+    pro = bool(_PROHIBIT.search(sent))
+    stripped = _PROHIBIT.sub(" ", sent)
+    perm = bool(_PERMIT.search(stripped))
+    # "No station may transmit unless …" / "may not … but only occasionally"
+    # is the same idea as a permission under a condition, not a bare prohibition.
+    if pro and _POLAR_EXCEPT.search(sent):
+        return "mixed"
+    if pro and re.search(r"\bbut only\b", sent, re.I):
+        return "mixed"
+    if pro and perm:
+        return "mixed"
+    if pro:
+        return "pro"
+    if perm:
+        return "perm"
+    return None
+
+
+def regulation_contradictions(official: str, answer: str, expl: str = "") -> list[str]:
+    """Return reasons if the answer contradicts official Part 97 / regulation text.
+
+    Checks (James, 2026-11-20 17:11 America/New_York): numbers, ages, power,
+    frequencies/bands, and may vs must-not (permitted vs prohibited). A wording
+    or form difference alone is not a contradiction.
+    """
+    reasons: list[str] = []
+    claimed = f"{answer or ''}\n{expl or ''}"
+    official = official or ""
+
+    if _OUT_OF_SCOPE.search(claimed) and not _OUT_OF_SCOPE.search(official):
+        reasons.append("answer is a different rule (out-of-scope subject)")
+
+    # Constraint / age / power numbers.
+    # An answer value is a contradiction only if official text has a comparable
+    # constraint and does *not* also contain the claimed value (different limits
+    # in the same section, e.g. 25 W and 1.5 kW, must not be crossed).
+    off_c = _extract_constraints(official)
+    ans_c = _extract_constraints(claimed)
+    official_vals: dict[str, list[float]] = {}
+    official_norm = re.sub(r"(?<=\d),(?=\d{3}\b)", "", official)
+    for kind, si in parse_quantities(official_norm):
+        official_vals.setdefault(kind, []).append(float(si))
+    for bucket, val, uk in off_c:
+        official_vals.setdefault(uk, []).append(val)
+
+    def _official_has(val: float, uk: str) -> bool:
+        for ov in official_vals.get(uk, []):
+            if uk in {"age", "count"}:
+                if abs(val - ov) < 0.5:
+                    return True
+            elif abs(val - ov) / max(abs(ov), 1e-12) <= 0.08:
+                return True
+        # Age/count also compare raw numbers in the official text.
+        if uk in {"age", "count"}:
+            if re.search(rf"\b{int(round(val))}\b", official):
+                return True
+        return False
+
+    for bucket, val, uk in ans_c:
+        if uk == "num":
+            # Bare numbers are often band names (40 m, 2 m) or paragraph ids.
+            continue
+        if _official_has(val, uk):
+            continue
+        peers = [v for b, v, k in off_c if k == uk and (b == bucket or bucket == "age" or k == "age")]
+        if not peers:
+            peers = [v for b, v, k in off_c if k == uk]
+        if peers and all(
+            (abs(val - ov) >= 0.5) if uk in {"age", "count"} else (abs(val - ov) / max(abs(ov), 1e-12) > 0.08)
+            for ov in peers
+        ):
+            reasons.append(f"official {uk} {peers[0]:g} contradicted by {val:g}")
+
+    # Frequency / band ranges
+    off_r = _extract_ranges(official)
+    for rng in _extract_ranges(claimed):
+        if off_r and not _range_matches(rng, off_r):
+            # Only flag frequency ranges (or unitless ranges whose magnitude looks like MHz/kHz)
+            lo, hi, uk = rng
+            if uk in {"f", "raw"} and (uk == "f" or 0.1 <= hi <= 1e12):
+                reasons.append(
+                    f"frequency range {lo:g}–{hi:g} is not in the official text"
+                )
+
+    # Permission polarity: compare each claimed sentence to its best official counterpart.
+    # Do not cross a "may" clause with an unrelated "must not" clause that shares generic words.
+    # "No VE may …" is a prohibition. Mixed official sentences (may not regularly, but may
+    # occasionally) and except/unless restatements are not treated as reversals.
+    _POLAR_WEAK = {
+        "amateur", "station", "operator", "section", "part", "rule", "rules",
+        "control", "transmit", "transmissions", "communications", "frequency",
+        "band", "such", "other", "authorized", "operation", "license", "person",
+        "grant", "service", "radio", "emission", "emissions", "using", "only",
+        "under", "this", "that", "where", "when", "which", "shall", "must",
+    }
+    official_pol = []
+    for osent in _sentences(official):
+        pol = _sentence_polarity(osent)
+        if pol not in {"pro", "perm"}:
+            continue
+        official_pol.append((osent, pol, _content_tokens(osent) - _POLAR_WEAK))
+    for asent in _sentences(claimed):
+        apol = _sentence_polarity(asent)
+        if apol not in {"pro", "perm"}:
+            continue
+        if _POLAR_EXCEPT.search(asent):
+            continue
+        atoks = _content_tokens(asent) - _POLAR_WEAK
+        if not atoks:
+            continue
+        best = None
+        best_score = 0
+        for osent, opol, otoks in official_pol:
+            if not otoks:
+                continue
+            shared = otoks & atoks
+            score = len(shared)
+            jacc = score / max(1, len(otoks | atoks))
+            if best is None or score > best_score or (score == best_score and jacc > best[0]):
+                best_score = score
+                best = (jacc, osent, opol, shared)
+        if not best or best_score < 2:
+            strong = atoks & {
+                "music", "encryption", "pecuniary", "business", "obscenity",
+                "indecent", "unidentified", "payment",
+            }
+            if not strong:
+                continue
+            for osent, opol, otoks in official_pol:
+                if strong & otoks and opol != apol:
+                    reasons.append(
+                        "permitted/prohibited polarity reversed (" + ", ".join(sorted(strong & otoks)) + ")"
+                    )
+                    break
+            continue
+        jacc, osent, opol, shared = best
+        if opol != apol and (jacc >= 0.28 or best_score >= 3):
+            # Complementary restatement: the answer also has the official polarity
+            # on the same topic ("may when arranged" plus "must not when not").
+            complement = False
+            for other in _sentences(claimed):
+                if other == asent:
+                    continue
+                if _sentence_polarity(other) != opol:
+                    continue
+                other_toks = _content_tokens(other) - _POLAR_WEAK
+                if len(shared & other_toks) >= 2:
+                    complement = True
+                    break
+            if not complement:
+                reasons.append(
+                    "permitted/prohibited polarity reversed"
+                    + (f" ({', '.join(sorted(shared)[:4])})" if shared else "")
+                )
+
+    # Dedup
+    seen: list[str] = []
+    for r in reasons:
+        if r not in seen:
+            seen.append(r)
+    return seen
+
+
+def score_record(
+    seed: dict,
+    answer: str,
+    expl: str,
+    question: str = "",
+    judge: dict | None = None,
+    judge_error: str | None = None,
+    *,
+    spice_status: str = "na",
+    spice_notes: str = "",
+) -> dict:
+    """Shared official verdict used by every assemble() script.
+
+    Covers gold_match, the Part 97 gold policy, strict_check, Python
+    recomputation, fabricated 97.xxx citations, judge_error, and
+    compute_script_verdict. reasons and audit_reasons are built once here.
+    """
+    from strict_check import strict_check  # local import avoids a cycle
+
+    answer = str(answer or "")
+    expl = str(expl or "")
+    question = str(question or "")
+    agrees = gold_agrees(seed, answer, expl)
+    py_status, py_notes = numeric_checks(seed, answer + "\n" + expl)
+    strict = strict_check(seed, answer, expl)
+    fake_cites = fabricated_part97_citations(seed, answer, expl, question)
+    fab = bool((judge or {}).get("fabrication", False)) or bool(fake_cites)
+
+    reasons: list[str] = []
+    audit: list[str] = []
+    recompute_fail = (
+        bool(strict.get("explanation_error"))
+        or bool(strict.get("final_error"))
+        or py_status == "fail"
+        or spice_status == "fail"
+    )
+    gold_policy = "n/a"
+    gold_unsure = False
+    contradictions: list[str] = []
+
+    if is_regulation_seed(seed):
+        official = official_regulation_text(seed)
+        contradictions = regulation_contradictions(official, answer, expl)
+        if agrees and not contradictions:
+            gold_policy = "lexical_match"
+            audit.append("gold_match ok")
+        elif contradictions:
+            gold_policy = "contradiction"
+            recompute_fail = True
+            reasons.append("official text contradicted: " + "; ".join(contradictions))
+            audit.append("official text contradicted: " + "; ".join(contradictions))
+            if not agrees:
+                audit.append("gold_match lexical mismatch (not the fail reason alone)")
+        else:
+            steps = judge_step_list(judge if isinstance(judge, dict) else None)
+            n = 0
+            n_fail = n_unsure = 0
+            for s in steps:
+                raw = s.get("verdict")
+                if raw is None or (isinstance(raw, str) and not str(raw).strip()):
+                    v = "unsure"
+                else:
+                    v = str(raw).strip().lower()
+                    if v not in {"pass", "fail", "unsure"}:
+                        v = "unsure"
+                n += 1
+                if v == "fail":
+                    n_fail += 1
+                elif v == "unsure":
+                    n_unsure += 1
+            if n > 0 and n_fail == 0 and n_unsure == 0:
+                gold_policy = "wording_only"
+                audit.append(
+                    "gold wording or form differs; no official-text contradiction "
+                    "(James 2026-11-20 17:11 America/New_York policy)"
+                )
+            else:
+                gold_policy = "unsure"
+                gold_unsure = True
+                audit.append(
+                    "gold lexical mismatch; cannot tell wording-only from contradiction "
+                    "-> unsure (James 2026-11-20 17:11 policy)"
+                )
+    else:
+        if agrees:
+            audit.append("gold_match ok")
+        else:
+            recompute_fail = True
+            reasons.append("gold_match failed")
+            audit.append("gold_match failed")
+
+    if fake_cites:
+        cite_reason = "fabricated 97.xxx citations: " + ", ".join(fake_cites)
+        reasons.append(cite_reason)
+        audit.append(cite_reason)
+    else:
+        audit.append("no fabricated 97.xxx citations")
+
+    if strict.get("failed_reasons"):
+        reasons.extend(list(strict.get("failed_reasons") or []))
+        audit.extend(list(strict.get("failed_reasons") or []))
+    else:
+        audit.append("strict_check ok")
+
+    if py_status == "fail":
+        notes = list(py_notes or []) + ["python numeric fail"]
+        reasons.extend(notes)
+        audit.extend(notes)
+    else:
+        audit.append(f"python={py_status}")
+
+    if spice_status == "fail":
+        reasons.append(spice_notes or "spice fail")
+        audit.append(spice_notes or "spice fail")
+    elif spice_status != "na":
+        audit.append(f"spice={spice_status}")
+
+    if judge_error:
+        audit.append(f"judge_error: {judge_error}")
+
+    computed = compute_script_verdict(
+        judge, recompute_fail=recompute_fail, recompute_reasons=reasons, fabrication=fab
+    )
+    verdict = computed["verdict"]
+    verified = computed["verified"]
+    # Missing or unusable judge output is not a pass (rule (b) / verdict-fix).
+    if judge_error and verdict == "pass":
+        verdict = "unsure"
+        verified = False
+    if gold_unsure and verdict == "pass":
+        verdict = "unsure"
+        verified = False
+    audit.append(f"steps_state={computed['steps_state']}")
+    audit.append(f"script_verdict={verdict}")
+
+    return {
+        "agrees": agrees,
+        "gold_policy": gold_policy,
+        "contradictions": contradictions,
+        "python": py_status,
+        "python_notes": list(py_notes or []),
+        "spice_status": spice_status,
+        "spice_notes": spice_notes or "",
+        "fake_cites": fake_cites,
+        "fabrication": fab,
+        "strict": strict,
+        "reasons": reasons,
+        "audit_reasons": audit,
+        "computed": computed,
+        "verdict": verdict,
+        "verified": bool(verified),
+        "steps_state": computed["steps_state"],
+        "model_overall_ignored": computed["model_overall_ignored"],
+        "script_reasons": computed["reasons"]
+        + (["gold aspect unsure"] if gold_unsure and "gold aspect unsure" not in computed["reasons"] else []),
+    }
 
 
 def judge_step_list(judge: dict | None) -> list[dict]:

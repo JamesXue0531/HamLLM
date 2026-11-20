@@ -16,6 +16,10 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (  # noqa: E402
+    gold_agrees,
+    numeric_checks,
+    score_record,
+    text_overlap,
     fabricated_part97_citations,
     API_BASE,
     CAP_CNY,
@@ -189,145 +193,8 @@ def judge_messages(seed: dict, gen: dict) -> list[dict]:
     return [{"role": "system", "content": sys_p}, {"role": "user", "content": user}]
 
 
-def text_overlap(a: str, b: str) -> float:
-    def toks(s: str) -> set[str]:
-        s = s.lower()
-        s = re.sub(r"[^a-z0-9\u4e00-\u9fff.+-]+", " ", s)
-        return {t for t in s.split() if len(t) > 1}
-    A, B = toks(a), toks(b)
-    if not A or not B:
-        return 0.0
-    return len(A & B) / len(A)
-
-
-def numeric_checks(seed: dict, text: str) -> tuple[str, list[str]]:
-    gold = seed.get("gold_values") or {}
-    if not gold:
-        return "na", []
-    if seed.get("type") == "fault" or seed.get("circuit_kind") == "fault":
-        # Fault gold is a diagnosis; seed numbers are context only.
-        return "na", []
-    qs = parse_quantities(text)
-    notes = []
-    failed = 0
-    checked = 0
-    mapping = [
-        ("f0_hz", "f", 0.08),
-        ("Zin_ohm", "R", 0.12),
-        ("L_h", "L", 0.12),
-        ("C_f", "C", 0.15),
-        ("Vb_v", "V", 0.12),
-        ("Ve_v", "V", 0.12),
-        ("Vc_v", "V", 0.12),
-        ("Ic_a", "I", 0.15),
-    ]
-    # For voltages, multiple V values exist; use closest_value
-    used_kinds_count = {}
-    for key, kind, tol in mapping:
-        if key not in gold:
-            continue
-        expected = float(gold[key])
-        got = closest_value(qs, kind, expected)
-        if got is None and kind == "I" and expected != 0:
-            # maybe written as mA already parsed; or missing
-            checked += 1
-            failed += 1
-            notes.append(f"{key}: not found (expected {expected})")
-            continue
-        if got is None:
-            # optional if many voltages and parser missed units
-            continue
-        checked += 1
-        if not within_tol(got, expected, rel=tol):
-            failed += 1
-            notes.append(f"{key}: got {got} expected {expected}")
-        used_kinds_count[kind] = used_kinds_count.get(kind, 0) + 1
-    if checked == 0:
-        # qualitative gold only? if gold_values exist, require at least one number
-        if any(k.endswith("_hz") or k.endswith("_a") or k.endswith("_v") or k.endswith("_ohm") for k in gold):
-            return "fail", ["no comparable numeric quantities found"]
-        return "na", []
-    return ("pass" if failed == 0 else "fail"), notes
-
-
-_WORD_NUM = {
-    "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
-    "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
-    "零": "0", "一": "1", "二": "2", "两": "2", "三": "3", "四": "4", "五": "5",
-    "六": "6", "七": "7", "八": "8", "九": "9", "十": "10",
-}
-
-
-def _normalize_words(s: str) -> str:
-    out = s.lower()
-    for w, n in _WORD_NUM.items():
-        out = re.sub(rf"\b{w}\b", n, out)
-    return out
-
-
-def gold_agrees(seed: dict, answer: str, explanation: str) -> bool:
-    text = f"{answer}\n{explanation}"
-    if seed.get("gold_values"):
-        status, _ = numeric_checks(seed, text)
-        if status == "pass":
-            return True
-        if status == "fail" and seed.get("category") == "circuit":
-            return False
-    gold = seed.get("gold_answer") or ""
-    gold_body = re.sub(r"^[A-D]\.\s*", "", gold.strip())
-    ov = text_overlap(gold_body, text)
-    if ov >= 0.35:
-        return True
-    def cjk_ratio(a: str, b: str) -> float:
-        A = {ch for ch in a if "\u4e00" <= ch <= "\u9fff"}
-        B = {ch for ch in b if "\u4e00" <= ch <= "\u9fff"}
-        if not A:
-            return 0.0
-        return len(A & B) / len(A)
-    if cjk_ratio(answer, gold_body) >= 0.6 or cjk_ratio(gold_body, answer) >= 0.45:
-        return True
-    # Short answers like "4" or "3" or "1μV": most answer tokens appear in the gold.
-    if text_overlap(answer, gold_body) >= 0.7:
-        return True
-    compact_gold = re.sub(r"\s+", "", gold_body.lower())
-    compact_text = re.sub(r"\s+", "", text.lower())
-    if len(compact_gold) >= 8 and compact_gold[:20] in compact_text:
-        return True
-    if len(compact_text) >= 6 and (compact_text[:24] in compact_gold or compact_gold in compact_text):
-        return True
-    m = re.match(r"^([A-D])\.", gold.strip())
-    if m:
-        letter = m.group(1)
-        # Closed-book MC answers are often just the letter ("A" or "A.").
-        if re.match(rf"^(?:选项\s*)?{letter}(?:\s*[.、．)）]|\s*$)", (answer or "").strip(), re.I):
-            return True
-        if ov >= 0.2 and re.search(
-            rf"\b{letter}\b|选项\s*{letter}|正确答案\s*{letter}|故正确答案为\s*{letter}",
-            text,
-            re.I,
-        ):
-            return True
-    # Distinctive numeric agreement (modulation index 3, 4 flip-flops, 1 uV, etc.)
-    gnorm = _normalize_words(gold_body)
-    anorm = _normalize_words(answer)
-    gold_nums = re.findall(r"\d+(?:\.\d+)?", gnorm)
-    ans_nums = re.findall(r"\d+(?:\.\d+)?", anorm)
-    if ans_nums and gold_nums:
-        if len(set(ans_nums)) == 1 and ans_nums[0] in gold_nums and len(set(gold_nums)) <= 4:
-            return True
-    # quantities with units
-    gq = parse_quantities(gold_body)
-    aq = parse_quantities(answer)
-    if gq and aq:
-        hits = 0
-        for kind, ev in gq:
-            got = closest_value(aq, kind, ev)
-            if got is not None and within_tol(got, ev, rel=0.08):
-                hits += 1
-        if hits and hits >= max(1, len({k for k, _ in gq}) - 1):
-            return True
-    return ov >= 0.5
-
+# gold_agrees, numeric_checks, and text_overlap live in common.py (shared by score_record).
+# Re-exported here for older imports.
 
 def _strip_analysis(net: str) -> str:
     keep = []
@@ -542,35 +409,17 @@ def assemble_record(seed, model, gen_obj, judge_obj, latency_gen, latency_judge)
     netlist = gen_obj.get("netlist")
     if netlist is not None:
         netlist = str(netlist)
-    py_status, py_notes = numeric_checks(seed, answer + "\n" + expl)
     sp_status, sp_notes = spice_check(seed, netlist, answer + "\n" + expl)
-    # Model overall verdict is ignored; the script decides pass/fail.
-    fab = bool((judge_obj or {}).get("fabrication", False))
-    fake_cites = fabricated_part97_citations(seed, answer, expl, question)
-    if fake_cites:
-        fab = True
-    agrees = gold_agrees(seed, answer, expl)
-    strict = strict_check(seed, answer, expl)
-    recompute_fail = (
-        (not agrees)
-        or bool(strict.get("explanation_error"))
-        or bool(strict.get("final_error"))
-        or py_status == "fail"
-        or sp_status == "fail"
+    scored = score_record(
+        seed, answer, expl, question, judge_obj, spice_status=sp_status, spice_notes=sp_notes or "",
     )
-    reasons = []
-    if not agrees:
-        reasons.append("gold_match failed")
-    reasons.extend(strict.get("failed_reasons") or [])
-    if py_status == "fail":
-        reasons.extend(list(py_notes or []) + ["python numeric fail"])
-    if sp_status == "fail":
-        reasons.append(sp_notes or "spice fail")
-    computed = compute_script_verdict(
-        judge_obj, recompute_fail=recompute_fail, recompute_reasons=reasons, fabrication=fab
-    )
-    verdict = computed["verdict"]
-    verified = computed["verified"]
+    py_status, py_notes = scored["python"], scored["python_notes"]
+    fab = scored["fabrication"]
+    agrees = scored["agrees"]
+    strict = scored["strict"]
+    computed = scored["computed"]
+    verdict = scored["verdict"]
+    verified = scored["verified"]
     return {
         "id": f"{seed['id']}-{MODEL_SHORT[model]}",
         "seed_id": seed["id"],
@@ -590,7 +439,10 @@ def assemble_record(seed, model, gen_obj, judge_obj, latency_gen, latency_judge)
             "verdict_source": "script",
             "model_overall_ignored": computed["model_overall_ignored"],
             "steps_state": computed["steps_state"],
-            "script_reasons": computed["reasons"],
+            "script_reasons": scored["script_reasons"],
+            "audit_reasons": scored["audit_reasons"],
+            "fabricated_citations": scored["fake_cites"],
+            "gold_policy": scored["gold_policy"],
             "strict_explanation_error": strict["explanation_error"],
             "strict_failed_reasons": strict.get("failed_reasons") or [],
             "python": py_status,

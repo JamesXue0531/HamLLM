@@ -155,3 +155,24 @@ Round-1 items 1-4 are fixed. Independently checked: 76 pass, 2 xfail; among veri
 
 这是第 2 轮，最多还有 1 轮。
 This was round 2; one round remains.
+
+### 修复说明 / Response（2026-11-20 17:24 America/New_York，离线 / offline，无 API）
+
+已在 `data/fcc-part97` 完成第 2 轮剩下的必须项，并落实 James 2026-11-20 17:11 America/New_York 的法规金标准决定。不改评审分数。The remaining must-fix and James's regulation gold decision are addressed on this branch; reviewer scores are left unchanged.
+
+1. **三份 `assemble` 已抽到 `common.score_record`。** `run_pilot.py`、`run_round2.py`、`run_fcc_part97.py` 都调用同一函数；`reasons` / `audit_reasons`、金标准、`strict_check`（惰性导入以免循环）、Python 重算、假 97.xxx 条款号、`judge_error` 和 `compute_script_verdict` 都在一处。Spice 仍只由 `run_pilot` 算完后传入，另两个脚本默认 `na`，不会新开 spice 检查。`gold_agrees` / `numeric_checks` 移入 `common.py`，`run_pilot` 再导出以兼容旧 import。
+   Shared `score_record` is the single scoring core. Existing tests stay green.
+
+2. **`tests/test_assemble_parity.py`（测试工程师撰写）保持原文，16 例全绿后一并提交。** 一致行为：伪造条款号 = fail（即使评委步骤缺失，`97.999z` 在三个组装函数里都失败）；无可用评委步骤 = unsure（有硬失败或伪造则仍 fail）。该测试只断言三者一致，没有与此选择冲突。
+   Parity file was not edited; credit 测试工程师 in the commit message.
+
+3. **James 法规政策（明示规则，不是静默例外，也不是删掉 `gold_match`）。** 文档见 `REGULATION_GOLD_POLICY`。法规 / Part 97 仅措辞或形式不同且自动矛盾检查通过、评委步骤全部通过 → `gold_policy=wording_only`，可以 verified。自动检查覆盖数字、年龄、功率、频率/频段、may vs must-not（允许 vs 禁止），以及明显答成另一条规则（如商业广播广告费率）。无法区分时 `gold_policy=unsure`，不得标为通过；fail 优先。非法规题仍要求 `gold_agrees`。离线重判 **12** 条 `fail`→`pass`（开卷 Part 97 3，闭卷 Part 97 9），无 pass→fail。清单：`verdict_rescore_james_gold_policy.json`。
+   Explicit contradiction check + wording-only pass. 12 fail→pass, 0 other flips.
+
+4. **测试。** 措辞-only 通过；年龄 18 vs 16 失败；允许/禁止对调失败；`97.999z` 失败；广告费率/跑题仍失败。另覆盖：无评委时措辞差异为 unsure；`97.5 MHz` 不是条款号。
+
+**非阻塞项：** `97.5 MHz` 假条款号已用单位负向预查修复（`97.999z` 仍匹配）。拆分 `rescore_existing` / 报表模块按本轮要求跳过。
+Non-blocking: frequency-unit citation false positive is fixed; the file split was skipped as instructed.
+
+这是第 3 轮（最后一轮）的修复说明。This is the round-3 (final) response.
+

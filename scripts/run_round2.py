@@ -480,38 +480,26 @@ def pick_closed_seeds(seeds: list[dict], n: int = 50) -> list[dict]:
     return picked[:n]
 
 
-# Reuse gold_agrees from run_pilot
-from run_pilot import gold_agrees, numeric_checks  # noqa: E402
+from common import score_record  # noqa: E402
 
 
 def assemble(seed: dict, gen: dict, judge: dict | None, mode: str,
              lat_g: float, lat_j: float) -> dict:
     answer = str(gen.get("answer") or "")
     expl = str(gen.get("explanation") or "")
-    strict = strict_check(seed, answer, expl)
     # Model overall fields are kept for audit only; they do not decide the verdict.
-    fab = bool((judge or {}).get("fabrication", False))
     judge_expl_err = bool((judge or {}).get("explanation_error", False))
     steps = (judge or {}).get("steps") or []
-    agrees = gold_agrees(seed, answer, expl)
-    py, py_notes = numeric_checks(seed, answer + "\n" + expl)
-    recompute_fail = (
-        (not agrees)
-        or bool(strict.get("explanation_error"))
-        or bool(strict.get("final_error"))
-        or py == "fail"
+    scored = score_record(
+        seed, answer, expl, str(gen.get("question") or ""), judge,
     )
-    reasons = []
-    if not agrees:
-        reasons.append("gold_match failed")
-    reasons.extend(strict.get("failed_reasons") or [])
-    if py == "fail":
-        reasons.extend(list(py_notes or []) + ["python numeric fail"])
-    computed = compute_script_verdict(
-        judge, recompute_fail=recompute_fail, recompute_reasons=reasons, fabrication=fab
-    )
-    verdict = computed["verdict"]
-    verified = computed["verified"]
+    agrees = scored["agrees"]
+    py, py_notes = scored["python"], scored["python_notes"]
+    fab = scored["fabrication"]
+    strict = scored["strict"]
+    computed = scored["computed"]
+    verdict = scored["verdict"]
+    verified = scored["verified"]
     return {
         "id": f"{seed['id']}-flash-{mode}",
         "seed_id": seed["id"],
@@ -533,7 +521,10 @@ def assemble(seed: dict, gen: dict, judge: dict | None, mode: str,
             "verdict_source": "script",
             "model_overall_ignored": computed["model_overall_ignored"],
             "steps_state": computed["steps_state"],
-            "script_reasons": computed["reasons"],
+            "script_reasons": scored["script_reasons"],
+            "audit_reasons": scored["audit_reasons"],
+            "fabricated_citations": scored["fake_cites"],
+            "gold_policy": scored["gold_policy"],
             "judge_final_correct": (judge or {}).get("final_correct"),
             "judge_explanation_error": judge_expl_err,
             "judge_steps": steps,
