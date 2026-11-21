@@ -25,3 +25,7 @@ reports/lora_*
 # data/train/README.md stays tracked.
 data/train/*.jsonl
 data/train/**/*.jsonl
+
+# Local base-model weights under the repo root (e.g. Qwen/Qwen3-8B from ModelScope).
+# Never git add this directory.
+Qwen/

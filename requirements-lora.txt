@@ -11,11 +11,16 @@
 #   pip install -r requirements-lora.txt            # on the GPU instance
 #   CPU smoke (box): install torch==2.8.0 from https://download.pytorch.org/whl/cpu
 #   plus the pins below except unsloth / unsloth_zoo.
+#
+# torchao must stay at 0.13.0 on this stack. A newer torchao breaks the
+# unsloth import with torch 2.8 (verified on AutoDL with unsloth 2025.10.1,
+# trl 0.22.2, transformers 4.56.2).
 torch==2.8.0
 transformers==4.56.2
 trl==0.22.2
 peft==0.17.1
 datasets==4.1.1
 accelerate==1.10.1
+torchao==0.13.0
 unsloth==2025.10.1
 unsloth_zoo==2025.10.1

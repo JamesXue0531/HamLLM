@@ -233,7 +233,9 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--backend", choices=("unsloth", "peft"), default="unsloth")
     p.add_argument("--cpu", action="store_true", help="CPU smoke run: plain PEFT, fp32, no bf16")
     p.add_argument("--smoke-steps", type=int, default=0,
-                   help="CPU smoke only: stop after N optimizer steps via the guard callback")
+                   help="stop after N optimizer steps via the guard callback "
+                        "(CPU or GPU; a GPU smoke run does not power off on exit "
+                        "unless --poweroff-on-exit yes is given)")
     p.add_argument("--epochs", type=float, default=DEFAULT_EPOCHS)
     p.add_argument("--lr", type=float, default=2e-4)
     p.add_argument("--max-seq", type=int, default=MAX_SEQ)
@@ -245,11 +247,13 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--poweroff-cmd", default=None, help="override shutdown command")
     p.add_argument("--no-poweroff", action="store_true", help="never run the shutdown command (tests, CPU)")
     p.add_argument("--poweroff-on-exit", choices=("auto", "yes", "no"), default="auto",
-                   help="power off after training ends or crashes (auto: yes on AutoDL)")
+                   help="power off after training ends or crashes "
+                        "(auto: yes on AutoDL; auto with --smoke-steps does not power off, "
+                        "so a smoke run can be followed by the real run)")
     p.add_argument("--dry-run", action="store_true", help="run guards only, do not load the model")
     args = p.parse_args(argv)
-    if args.smoke_steps and not args.cpu:
-        p.error("--smoke-steps is only allowed with --cpu")
+    if args.smoke_steps < 0:
+        p.error("--smoke-steps must be >= 0")
     if args.cpu:
         args.backend = "peft"
         args.no_poweroff = True
@@ -259,9 +263,14 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
 def poweroff_on_exit(args) -> bool:
     if args.no_poweroff:
         return False
-    if args.poweroff_on_exit == "auto":
-        return is_autodl()
-    return args.poweroff_on_exit == "yes"
+    if args.poweroff_on_exit == "yes":
+        return True
+    if args.poweroff_on_exit == "no":
+        return False
+    # auto: on AutoDL, except a smoke run leaves the machine up for the real run
+    if getattr(args, "smoke_steps", 0):
+        return False
+    return is_autodl()
 
 
 def load_model(args):

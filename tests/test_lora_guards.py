@@ -504,3 +504,89 @@ def test_pipeline_rejects_naive_start_and_big_cap(tmp_path):
     start = str(int(datetime.now(timezone.utc).timestamp()) - 60)
     with pytest.raises(g.GuardConfigError):
         lp.run_pipeline(lp.parse_args(["--start-time", start, "--cap-cny", "61", "--log-dir", str(tmp_path)]))
+
+
+def test_smoke_steps_allowed_on_gpu():
+    args = lora_train._parse_args(["--smoke-steps", "2"])
+    assert args.smoke_steps == 2
+    assert args.cpu is False
+    assert args.backend == "unsloth"
+    assert args.no_poweroff is False
+
+
+def test_smoke_steps_still_works_with_cpu():
+    args = lora_train._parse_args(["--cpu", "--smoke-steps", "2"])
+    assert args.smoke_steps == 2
+    assert args.cpu is True
+    assert args.backend == "peft"
+    assert args.no_poweroff is True
+
+
+def test_smoke_steps_rejects_negative():
+    with pytest.raises(SystemExit):
+        lora_train._parse_args(["--smoke-steps", "-1"])
+
+
+def test_gpu_smoke_does_not_power_off_by_default(monkeypatch):
+    monkeypatch.setattr(lora_train, "is_autodl", lambda: True)
+    args = SimpleNamespace(no_poweroff=False, poweroff_on_exit="auto", smoke_steps=2)
+    assert lora_train.poweroff_on_exit(args) is False
+    args.smoke_steps = 0
+    assert lora_train.poweroff_on_exit(args) is True
+
+
+def test_gpu_smoke_powers_off_when_explicitly_yes():
+    args = SimpleNamespace(no_poweroff=False, poweroff_on_exit="yes", smoke_steps=2)
+    assert lora_train.poweroff_on_exit(args) is True
+    args = SimpleNamespace(no_poweroff=False, poweroff_on_exit="no", smoke_steps=2)
+    assert lora_train.poweroff_on_exit(args) is False
+
+
+def test_pipeline_passes_model_to_train_and_eval():
+    import lora_pipeline as lp
+
+    start = str(int(datetime.now(timezone.utc).timestamp()) - 60)
+    args = lp.parse_args(["--start-time", start, "--model", "/tmp/local-qwen"])
+    steps = {name: cmd for name, cmd in lp.build_steps(args, "py")}
+    assert steps["train"][steps["train"].index("--model") + 1] == "/tmp/local-qwen"
+    assert steps["eval"][steps["eval"].index("--model") + 1] == "/tmp/local-qwen"
+    args = lp.parse_args(["--start-time", start])
+    steps = {name: cmd for name, cmd in lp.build_steps(args, "py")}
+    assert steps["train"][steps["train"].index("--model") + 1] == "Qwen/Qwen3-8B"
+    assert steps["eval"][steps["eval"].index("--model") + 1] == "Qwen/Qwen3-8B"
+
+
+def test_pipeline_smoke_skips_eval_and_does_not_power_off(tmp_path):
+    import lora_pipeline as lp
+
+    start = str(int(datetime.now(timezone.utc).timestamp()) - 60)
+    marker = tmp_path / "off"
+    calls = []
+
+    def runner(cmd, cwd):
+        calls.append(cmd)
+        return SimpleNamespace(returncode=0)
+
+    args = lp.parse_args([
+        "--start-time", start, "--log-dir", str(tmp_path),
+        "--smoke-steps", "2", "--model", "/tmp/local-qwen",
+        "--poweroff-cmd", f"touch {marker}", "--no-watchdog",
+    ])
+    assert lp.run_pipeline(args, runner=runner, arm=lambda *a, **k: 0) == 0
+    assert len(calls) == 2
+    assert calls[1][calls[1].index("--smoke-steps") + 1] == "2"
+    assert calls[1][calls[1].index("--model") + 1] == "/tmp/local-qwen"
+    assert "--poweroff-on-exit" in calls[1] and calls[1][calls[1].index("--poweroff-on-exit") + 1] == "no"
+    assert not any("lora_eval.py" in str(part) for cmd in calls for part in cmd)
+    assert not marker.exists()
+    status = json.loads((tmp_path / "pipeline_status.json").read_text())
+    assert [s["name"] for s in status["steps"]] == ["holdout_check", "train"]
+
+
+def test_pipeline_rejects_negative_smoke_steps():
+    import lora_pipeline as lp
+
+    start = str(int(datetime.now(timezone.utc).timestamp()) - 60)
+    with pytest.raises(SystemExit):
+        lp.parse_args(["--start-time", start, "--smoke-steps", "-1"])
+

@@ -11,7 +11,15 @@ Order:
  3. holdout.py check (non-zero exit aborts).
  4. Train (lora_train.py, its own cost guard and step cap).
  5. Eval base vs adapter (lora_eval.py run, cost guard between batches).
+    Skipped when --smoke-steps is set.
  6. finally: power off (default on; --no-poweroff-at-end to keep the box up).
+    A --smoke-steps run also does not power off, so it can be followed by
+    the real session.
+
+``--model`` (default ``Qwen/Qwen3-8B``) is passed to both train and eval.
+A local directory of the same name in the repo root (for example
+``Qwen/Qwen3-8B/``) is used as-is; set ``HF_HUB_OFFLINE=1`` so a missing
+local dir fails immediately instead of downloading from Hugging Face.
 
 Every step runs as a subprocess, so a crash or a non-zero exit in any step
 still reaches step 6. Standard library only.
@@ -43,26 +51,33 @@ SCRIPTS = Path(__file__).resolve().parent
 def build_steps(args, python: str) -> list[tuple[str, list[str]]]:
     common = ["--start-time", args.start_time, "--cap-cny", str(args.cap_cny)]
     train = [python, str(SCRIPTS / "lora_train.py"), *common, "--rate", str(args.rate),
-             "--out", args.out, "--epochs", str(args.epochs), "--poweroff-on-exit", "no"]
+             "--out", args.out, "--epochs", str(args.epochs), "--poweroff-on-exit", "no",
+             "--model", args.model]
     if args.max_hours is not None:
         train += ["--max-hours", str(args.max_hours)]
     if args.poweroff_cmd:
         train += ["--poweroff-cmd", args.poweroff_cmd]
-    evaluate = [python, str(SCRIPTS / "lora_eval.py"), "run", "--start-time", args.start_time,
-                "--cap-cny", str(args.cap_cny), "--adapter", str(Path(args.out) / "adapter"),
-                "--out-dir", args.eval_out]
-    return [
+    if args.smoke_steps:
+        train += ["--smoke-steps", str(args.smoke_steps)]
+    steps = [
         ("holdout_check", [python, str(SCRIPTS / "holdout.py"), "check"]),
         ("train", train),
-        ("eval", evaluate),
     ]
+    if not args.smoke_steps:
+        evaluate = [python, str(SCRIPTS / "lora_eval.py"), "run", "--start-time", args.start_time,
+                    "--cap-cny", str(args.cap_cny), "--adapter", str(Path(args.out) / "adapter"),
+                    "--out-dir", args.eval_out, "--model", args.model]
+        steps.append(("eval", evaluate))
+    return steps
 
 
 def run_pipeline(args, runner=subprocess.run, arm=arm_watchdog, python: str = sys.executable) -> int:
     start = parse_start_time(args.start_time)
+    smoke = bool(args.smoke_steps)
     guard = CostGuard(start, rate_cny_per_hour=args.rate, cap_cny=args.cap_cny,
                       margin_cny=args.margin_cny, max_hours=args.max_hours,
-                      poweroff_cmd=args.poweroff_cmd, poweroff=not args.no_poweroff_at_end)
+                      poweroff_cmd=args.poweroff_cmd,
+                      poweroff=not args.no_poweroff_at_end and not smoke)
     if guard.should_stop():
         raise SystemExit(f"refusing to start: {guard.stopped_reason}")
     log_dir = Path(args.log_dir)
@@ -109,11 +124,18 @@ def parse_args(argv: list[str] | None = None):
     p.add_argument("--out", default="data/train_runs/lora_qwen3_8b")
     p.add_argument("--eval-out", default="reports/lora_eval")
     p.add_argument("--log-dir", default="data/train_runs/logs")
+    p.add_argument("--model", default="Qwen/Qwen3-8B",
+                   help="base model id or local path, passed to train and eval")
+    p.add_argument("--smoke-steps", type=int, default=0,
+                   help="pass through to lora_train.py; skip eval and do not power off at end")
     p.add_argument("--poweroff-cmd", default=None)
     p.add_argument("--no-poweroff-at-end", action="store_true")
     p.add_argument("--no-watchdog", action="store_true", help="tests only")
     p.add_argument("--dry-run", action="store_true", help="validate and print the steps, run nothing")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.smoke_steps < 0:
+        p.error("--smoke-steps must be >= 0")
+    return args
 
 
 if __name__ == "__main__":

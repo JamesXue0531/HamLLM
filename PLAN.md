@@ -392,8 +392,8 @@ Tests in `tests/test_holdout.py` check reproducibility, the 10% sizes, the 1,362
 **目的 Purpose：** 在已固定的 281 题留出集上，用开卷已核验、且不包含留出题的训练语料（1,362 条，见 §15）微调 Qwen3 8B，比较基座与 adapter 的正确率。本仓库只提交训练与评测脚本，不提交权重。
 Fine-tune Qwen3 8B on the 1,362 filtered open-book records from §15 and compare base vs adapter on the fixed 281-item holdout. Scripts only, no weights.
 
-**训练设置 Training setup：** Qwen3-8B，bf16，LoRA r=16、α=16，目标模块 q/k/v/o/gate/up/down，序列长度 2048，**不打包**（没有 flash-attention 时 TRL 打包会让样本互相看到），`num_train_epochs` 默认 2（上限 3），`enable_thinking=false`。AutoDL：`/root/miniconda3/bin/python3`、torch 2.8.0+cu128、数据盘 `/root/autodl-tmp`。版本固定在 `requirements-lora.txt`（unsloth 2025.10.1、transformers 4.56.2、trl 0.22.2、peft 0.17.1、datasets 4.1.1）。
-Qwen3-8B, bf16, LoRA r=16/α=16 on q/k/v/o/gate/up/down, seq 2048, **no packing** (TRL packing without flash-attention cross-contaminates examples), 2 epochs by default (max 3), thinking off. Versions pinned in `requirements-lora.txt`.
+**训练设置 Training setup：** Qwen3-8B，bf16，LoRA r=16、α=16，目标模块 q/k/v/o/gate/up/down，序列长度 2048，**不打包**（没有 flash-attention 时 TRL 打包会让样本互相看到），`num_train_epochs` 默认 2（上限 3），`enable_thinking=false`。AutoDL：`/root/miniconda3/bin/python3`、torch 2.8.0+cu128、数据盘 `/root/autodl-tmp`。版本固定在 `requirements-lora.txt`（unsloth 2025.10.1、transformers 4.56.2、trl 0.22.2、peft 0.17.1、datasets 4.1.1、**torchao 0.13.0**；更新的 torchao 会在 torch 2.8 上让 unsloth 导入失败）。
+Qwen3-8B, bf16, LoRA r=16/α=16 on q/k/v/o/gate/up/down, seq 2048, **no packing** (TRL packing without flash-attention cross-contaminates examples), 2 epochs by default (max 3), thinking off. Versions pinned in `requirements-lora.txt` (including torchao 0.13.0; a newer torchao breaks the unsloth import on torch 2.8).
 
 ### 16.1 训练和评测共用同一格式 / One prompt format for training and eval（`scripts/lora_format.py`）
 
@@ -434,12 +434,36 @@ cd /root/autodl-tmp/HamLLM
 /root/miniconda3/bin/python3 -m pip install -r requirements-lora.txt
 python scripts/holdout.py filter --from data/verified/fcc_part97/open.jsonl --to data/train/fcc_part97_v1.jsonl
 START="$(date +%s)"   # 或控制台开机时间，带 +08:00 / or the console time with +08:00
+
+# 本地模型目录 / local model directory
+# 把 ModelScope（或其它镜像）下好的 Qwen3-8B 放到仓库根目录的 Qwen/Qwen3-8B/
+# （该目录已 gitignore，千万不要 git add）。在仓库根目录运行时，
+# from_pretrained("Qwen/Qwen3-8B") 会先用这个本地目录，不会去 Hugging Face 下载。
+# Place the downloaded weights at Qwen/Qwen3-8B/ in the repo root (gitignored).
+# from_pretrained("Qwen/Qwen3-8B") then hits the local dir first.
+export HF_HUB_OFFLINE=1   # 找不到本地目录就立刻报错，不会偷偷去 HF 重下 / fail immediately if the local dir is missing
+
 python scripts/lora_pipeline.py --start-time "$START" --dry-run   # 只校验、打印步骤
-python scripts/lora_pipeline.py --start-time "$START"
+# 第一次先在 GPU 上试跑两步（走 Unsloth），不评测、不关机，随后再正式开训。
+# First GPU session: two-step Unsloth smoke, no eval, no power-off, then the real run.
+# 不要只把 --smoke-steps 加在“记得跑 pipeline”这句话上就算完：lora_pipeline.py 现在认这个参数，
+# 会传给 lora_train.py；以前 pipeline 不认，加上会直接报参数错误。
+python scripts/lora_pipeline.py --start-time "$START" --smoke-steps 2 --model Qwen/Qwen3-8B
+python scripts/lora_pipeline.py --start-time "$START" --model Qwen/Qwen3-8B
 ```
 
-顺序：校验开机时间和预算 → 启动看门狗 → `holdout.py check` → 训练 → 评测（基座 + adapter）→ 无论成功失败都关机（`--no-poweroff-at-end` 可关闭这一步）。每一步是子进程，任何一步失败都会走到最后的关机。
-Order: validate → arm watchdog → holdout check → train → eval → power off in `finally`.
+也可以只用训练脚本试跑 / or smoke with the trainer alone:
+
+```
+python scripts/lora_train.py --start-time "$START" --dry-run --model Qwen/Qwen3-8B
+python scripts/lora_train.py --start-time "$START" --smoke-steps 2 --model Qwen/Qwen3-8B
+# GPU 上 --smoke-steps 默认不关机（auto 视为 no），方便接着正式开训；只有显式
+# --poweroff-on-exit yes 才会关机。CPU 上仍须加 --cpu（同时改用 PEFT、禁止关机）。
+# On GPU, --smoke-steps does not power off unless --poweroff-on-exit yes is given.
+```
+
+顺序：校验开机时间和预算 → 启动看门狗 → `holdout.py check` → 训练 → 评测（基座 + adapter）→ 无论成功失败都关机（`--no-poweroff-at-end` 可关闭这一步）。`--smoke-steps` 试跑会跳过评测、结束时不关机。每一步是子进程，任何一步失败都会走到最后的关机（试跑除外）。
+Order: validate → arm watchdog → holdout check → train → eval → power off in `finally`. A `--smoke-steps` run skips eval and does not power off.
 
 ### 16.4 无卡模式关机实测 / No-GPU-mode shutdown dry-run（开 GPU 之前必须做 / required before any GPU session）
 
