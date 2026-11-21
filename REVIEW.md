@@ -629,3 +629,38 @@ Re-ran locally: 443 passed / 3 skipped / 2 xfailed. All 10 round-10 items are fi
 - 在无卡模式下运行 `autodl_shutdown_check.sh` 的实测结果，要先记进 `PLAN.md` 才能开 GPU。AutoDL 实例是容器，`shutdown -h now` 在容器里不一定有效。
   Record the no-GPU shutdown check result in PLAN.md before any GPU run; `shutdown -h now` may not work in a container.
 
+
+---
+
+## 第 12 轮（本分支第 3 轮）/ Round 12 (round 3 of this branch) — `feat/lora-trial` `e39293a..abc6ba2`（2026-11-20，America/New_York）
+
+**结论 Verdict：通过 / Approved**（代码层面；开 GPU 前仍须完成无卡关机实测 / code-level; the no-GPU shutdown check is still required before any GPU run）
+
+| 项目 Criterion | 分数 Score |
+|---|---|
+| 正确性 Correctness | 9 |
+| 边界与错误处理 Edge cases & error handling | 8 |
+| 安全 Security | 8 |
+| 可读性与命名 Readability & naming | 8 |
+| 测试覆盖 Test coverage | 8 |
+| 性能 Performance | 8 |
+
+本地复跑：459 通过、3 跳过、2 预期失败。第 11 轮的必须修改项已修复：先读第一行的 `Answer: X`；第一行没有时取第一个标记，标记互相矛盾就算解析失败；"A or B" 和 "A/B" 算解析失败；多选题支持 "and"。我另外实测了 21 个例子，第 11 轮列的 5 个反例现在都判对了。`data/train/*.jsonl` 已加进 `.gitignore`，重新生成的方法也写进了文档。
+Re-ran: 459 passed / 3 skipped / 2 xfailed. The round-11 must-fix is resolved, and all five counter-examples now parse correctly (21 probes in total).
+
+### 非阻断建议 / Non-blocking
+
+- `scripts/lora_format.py` 的 `_JOIN`：`"Answer: A, B and C are all valid."` 只解析出 `AB`，`"Neither A nor B"` 解析成 `B`，后者应该算解析失败。模型按训练格式回答时影响很小，可以以后再补。
+  `_JOIN`: "A, B and C are all valid" → `AB`; "Neither A nor B" → `B`, which should be a parse failure. Low impact given the trained format.
+- `_GROUP` 只排除紧跟字母、数字或连字符的情况，所以 `"Answer: A dipole is best"` 仍会被解析成 `A`。注释说 "A dipole" 不会被当成选项，这和实际行为不符，请把注释改准确（`Answer:` 后面跟 A 这样读本来也说得通）。
+  `_GROUP` only blocks a directly following letter/digit/hyphen, so "Answer: A dipole is best" parses as `A`. The comment claiming "A dipole" is excluded is inaccurate; fix the comment.
+- 测试工程师提的那条还在：评测脚本的 `CostGuard` 只拿到了 `--cap-cny`，`--rate` 和 `--max-hours` 没有从流程脚本传进来。
+  Still open (from 测试工程师): the eval `CostGuard` receives only `--cap-cny`, not `--rate` / `--max-hours`, from the pipeline.
+- Unsloth 那一段只有在 GPU 上才能验证。第一次开 GPU 时，建议先用 `--smoke-steps 2` 跑通，再开始正式训练。
+  The Unsloth path is unverified until the GPU run; do a `--smoke-steps 2` run first on the GPU box.
+
+### 开 GPU 前 / Before the GPU run
+
+在 AutoDL 无卡模式下运行 `scripts/autodl_shutdown_check.sh`，确认实例确实关机并停止计费，然后把结果写进 `PLAN.md`。开 GPU 要花钱，按规定需要 James 本人确认。
+Run `scripts/autodl_shutdown_check.sh` in no-GPU mode, confirm the instance stops and billing ends, and record it in PLAN.md. The GPU spend needs James's own approval.
+
