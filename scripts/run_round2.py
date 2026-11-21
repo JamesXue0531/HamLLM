@@ -19,6 +19,8 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import ROOT  # noqa: E402  (checkout this script lives in)
+from model_contradiction import RUNNER_DEFAULT_CAP_CNY, install_runner_client  # noqa: E402
 from common import (  # noqa: E402
     API_BASE,
     CNY_PER_USD,
@@ -51,7 +53,7 @@ JUDGE_MAX_TOKENS = 1200
 RETRIES = 3
 CAP_CNY = 4.0
 
-R2_DIR = Path("/workspace/hamllm/data/verified/round2")
+R2_DIR = ROOT / "data/verified/round2"
 OPEN_PATH = R2_DIR / "open.jsonl"
 CLOSED_PATH = R2_DIR / "closed.jsonl"
 COST_PATH = R2_DIR / "cost.json"
@@ -523,6 +525,7 @@ def assemble(seed: dict, gen: dict, judge: dict | None, mode: str,
             "steps_state": computed["steps_state"],
             "script_reasons": scored["script_reasons"],
             "audit_reasons": scored["audit_reasons"],
+            "model_check": scored.get("model_contradiction"),
             "fabricated_citations": scored["fake_cites"],
             "gold_policy": scored["gold_policy"],
             "judge_final_correct": (judge or {}).get("final_correct"),
@@ -577,6 +580,8 @@ async def run_jobs(name, jobs, worker, concurrency) -> None:
 async def main() -> int:
     require_offpeak()
     get_api_key()
+    # Round 7: the model contradiction check is mandatory for regulation records.
+    install_runner_client(cap_cny=RUNNER_DEFAULT_CAP_CNY, log_dir=R2_DIR / "model_check")
     seeds = load_jsonl(SEEDS_PATH)
     if len(seeds) != 200:
         log(f"ERROR: expected 200 seeds, got {len(seeds)}")
@@ -747,7 +752,7 @@ async def main() -> int:
         f"token_cny={cost['cny_total']} balance_delta={cost.get('balance_delta_cny')}")
 
     # Historical confirmation on round-1 known cases
-    r1 = {r["id"]: r for r in load_jsonl(Path("/workspace/hamllm/data/verified/all.jsonl"))}
+    r1 = {r["id"]: r for r in load_jsonl(ROOT / "data/verified/all.jsonl")}
     hist = {}
     for hid in ("ckt-lc_filter-01-v4-pro", "ckt-bias-17-v4-pro",
                 "ckt-lc_filter-01-flash", "ckt-bias-17-flash"):
@@ -909,7 +914,7 @@ Token 用量 / token usage:
 {chr(10).join(ex_lines) if ex_lines else "_No strict or gold mismatches recorded._"}
 """
     RESULTS_PATH.write_text(old + section, encoding="utf-8")
-    Path("/workspace/hamllm/reports/RESULTS.md").write_text(old + section, encoding="utf-8")
+    (ROOT / "reports/RESULTS.md").write_text(old + section, encoding="utf-8")
     log(f"wrote {RESULTS_PATH}")
 
 

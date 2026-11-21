@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import ROOT  # noqa: E402  (checkout this script lives in)
 from run_pilot import (  # noqa: E402
     ALL_PATH, FLASH_PATH, PRO_PATH, SEEDS_PATH, VERIFIED_DIR, load_jsonl, write_jsonl,
 )
@@ -66,7 +67,7 @@ def main() -> int:
         j = md.find("\n", i)
         md = md[: j + 1] + note + md[j + 1 :]
         RESULTS_PATH.write_text(md, encoding="utf-8")
-        Path("/workspace/hamllm/reports/RESULTS.md").write_text(md, encoding="utf-8")
+        (ROOT / "reports/RESULTS.md").write_text(md, encoding="utf-8")
     print(f"reverified {len(updated)} records")
     return 0
 

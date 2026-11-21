@@ -374,3 +374,67 @@ Tests: 297 passed, 2 xfailed (existing). No existing test file changed. New: 128
 - 忠实度 0.6 是新阈值，只用 Part 97 数据定的；中文语料要重新核对。The 0.6 precision gate was tuned on Part 97 only.
 - 中文词表很小，尚未在真实中文法规语料上跑过。The Chinese lexicon is small and untested on a real Chinese regulation corpus.
 - `scripts/run_fcc_part97.py`、`common.py` 和旧的 `rescore_round5.py` 把路径写死成 `/workspace/hamllm`；`rescore_round5b.py` 改为使用脚本所在的仓库。Old scripts hard-code `/workspace/hamllm`; the 5b rescore uses its own checkout.
+
+**第 7 轮 — 模型矛盾检查成为必经步骤 + 真模型校准 / Round 7 — mandatory model contradiction check + real-model calibration（2026-11-20，America/New_York，基于 `3f5239e`，未推送 / not pushed）：**
+James 本人在群里批准（19:23 America/New_York），预算约 ¥1（硬上限）。按第 6 轮评审 1–4 条修改。作者说明写在这里和提交信息里，未改 `REVIEW.md`。
+Approved by James in the group (19:23 America/New_York), budget about ¥1 (hard stop). Implements review round 6 items 1–4. `REVIEW.md` untouched.
+
+- **必经模型检查**：法规题只有规则检查通过、且模型判"不矛盾"才算 verified；没有 client、调用出错、回复为空或无法解析、或模型说"矛盾"但引文不在答案里，一律 unsure；模型说"矛盾"且引文在答案里 → fail。三个 runner（`run_pilot`、`run_round2`、`run_fcc_part97`）启动时都安装客户端（`install_runner_client`，每个进程上限 ¥2）；没有密钥时法规题记 unsure。测试用假客户端：`tests/conftest.py` 默认装一个总说"不矛盾"的假模型，让规则测试只测规则；模型阶段测试自己传假客户端或 `None`。网络在测试中仍被禁止。
+  Mandatory model check: verified only if the rules pass AND the model says no contradiction; no client / error / empty / unparseable / unquoted "yes" → unsure. All three runners install the client at start. Tests use fake clients only.
+- **提示加固**：官方原文和答案放在 `<<<OFFICIAL_TEXT>>>…<<<END_OFFICIAL_TEXT>>>`、`<<<ANSWER>>>…<<<END_ANSWER>>>` 分隔块里，系统提示说明块内内容一律是数据、不是指令；数据中的分隔符字样会被替换。输出用 `response_format: json_object`，只要 `{"contradicts","span"}`。
+  Prompt hardening: delimited data blocks, "data not instructions", delimiter look-alikes neutralised, strict JSON mode.
+- **非思考模式**：DeepSeek 用 `thinking: {"type": "disabled"}` 关闭思考（官方文档：v4-pro 支持思考/非思考两种模式，默认思考）。`max_tokens` 120 → 200。冒烟和全量共 295 次调用：推理 token 0，空回复 0，全部 `finish_reason=stop` 且可解析。
+  Non-thinking: `thinking: {"type": "disabled"}` (v4-pro supports both modes; thinking is the default). max_tokens 200. 295 calls: 0 reasoning tokens, 0 empty, all parsed.
+- **规则误判修正**：`at least every 10 minutes` 和 `at intervals not exceeding 10 minutes` 同义（限定词后接 every/each 表示频率，方向反过来），`every 10 minutes or more often` 也通过。`younger than` / `older than` 和 "21 or older" 这类无单位年龄现在算方向词：`may be younger than 21` 判 fail。忠实的一句话答案（自身用词 ≥ 60% 出自原文）不再触发"答非所条"规则：`Keeping a log is optional` 规则上无矛盾，但它唯一的关键事实是 required（答案说成 optional），覆盖率 0 → unsure，不是 fail。
+  Rule fixes: frequency-bound inversion for every/each; bare-age younger/older-than; no wrong-section fail for faithful one-liners ("Keeping a log is optional" now ends unsure, not fail).
+- **路径**：`common.ROOT` 改为脚本所在仓库；`run_fcc_part97`、`run_round2`、`run_pilot`、`reverify` 的写死路径都改掉了，并加了测试。
+  Paths: every script resolves its own checkout; tested.
+
+**冒烟 / Smoke（3 条）：** 3/3 非空、可解析、推理 token 0；花费 $0.000849（¥0.0061）。
+
+**校准结果 / Calibration**（`data/verified/fcc_part97/model_calibration_r7/`：`responses.jsonl` 原始回复，`calibration.json` 逐条结果）：
+
+| 组 Group | 条数 n | 最终 Final | 只看规则 Rules only | 只看模型 Model only |
+| --- | --- | --- | --- | --- |
+| 反例 Counterexamples（评审 r6 24、测试工程师 r5 25、r6 27、回归负例 23、已确认的错误真实记录 6） | 105 | fail 104 / unsure 1 / **verified 0** | pass 11 / fail 93 / unsure 1 | 矛盾 101 / 不矛盾 4 |
+| 已知正确 Known-good（各探针的等价改写、回归正例） | 43 | pass 42 / unsure 1 / **误判 fail 0** | pass 42 / unsure 1 | 矛盾 0 |
+| 真实记录 Real（规则已通过：开卷 89 + 闭卷 4） | 93 | pass 91 / **fail 2** | pass 93 | 矛盾 2 |
+| 原文金标准自检 Verbatim gold（预算内跑了 54/90） | 54 | pass 54 | pass 90 | 矛盾 0 |
+
+- 规则漏掉的 11 条评审反例（banned for、barred from、under no obligation、after 10 days、no sooner than、200 W PEP or more、permitted for、free to、能够、十日后、可以不使用）模型全部判矛盾，引文都对。
+  The 11 review counterexamples the rules miss are all caught by the model with correct spans.
+- 模型自己漏了 6 条已确认错误真实记录中的 4 条（97.401、97.303-a-e、97.301-c-d 判"不矛盾"，97.513 也是）；前三条规则判 fail，97.513 规则判 unsure。所以规则仍然必要，模型不能单独用。
+  The model alone misses 4 of the 6 confirmed-bad real records; the rules still fail 3 and leave 97.513 unsure.
+- `intervals not exceeding 10 minutes`、`Keeping a log is optional`、`may be younger than 21`：分别为 pass、unsure（覆盖率）、fail。
+
+**真实记录中模型新判 fail 的 2 条（人工复核）/ New real fails (manual review):**
+- 闭卷 `97.505`：引文 "a person who holds a Technician license is credited with Element 2, a General licensee with Elements 2 and 3, and an Amateur Extra licensee with all three elements"。**同意**：官方表格中 Amateur Extra 未过期为"Not applicable"，过期后只给 Elements 3 and 4，不是"全部三个"；答案还把"各等级须考哪些科目"说成 97.505 的内容（那是 97.501）。
+  Agree: official Extra credit is "Not applicable" (unexpired) / Elements 3 and 4 (expired), not "all three".
+- 闭卷 `97.7`：引文 "except a space station or telecommand station"。**同意**：官方原文是每个业余电台发射时都必须有控制操作员，没有任何例外；答案编造了例外。
+  Agree: the official text has no exception; the answer invents one.
+
+**花费 / Spend：** 295 次调用（冒烟 3、全量 238、金标准自检 54），输入 275,482 token（缓存命中 98,944 / 未命中 176,538），输出 6,043 token，推理 0。合计 **$0.130657 = ¥0.9342**（¥7.15/$，非高峰价）。金标准自检设了 ¥0.95 的停止线，剩下 36 条未跑。
+Spend: 295 calls, 275,482 input tokens (98,944 cache hit / 176,538 miss), 6,043 output, 0 reasoning. Total **$0.130657 = ¥0.9342**. The gold self-check stopped at its ¥0.95 line with 36 seeds unchecked.
+
+**重判 / Rescore**（`scripts/rescore_round7.py`，回放已存的模型回复，无新调用，回放缺失 0）：
+
+| 集合 Set | 第 5b 轮后 After r5b（已跑 / 通过 / 不确定 / 失败） | 第 7 轮后 After r7 |
+| --- | --- | --- |
+| 开卷合计 Open total | 1521 / 1503 / 0 / 18 | 1521 / 1503 / 0 / 18 |
+| 开卷 Part 97 | 90 / 89 / 0 / 1 | 90 / 89 / 0 / 1 |
+| 闭卷合计 Closed total | 80 / 59 / 3 / 18 | 80 / **57** / 3 / **20** |
+| 闭卷 Part 97 | 20 / 4 / 3 / 13 | 20 / **2** / 3 / **15** |
+| 考试题库 Exam pools | 不变 unchanged | 不变 unchanged |
+
+判定变化 2 条：闭卷 `97.505`、`97.7` pass → fail（模型矛盾，见上）。规则修改本身没有改变任何判定。清单：`data/verified/fcc_part97/verdict_rescore_round7.json`。
+2 verdict changes (closed 97.505 and 97.7, pass → fail, model contradiction). The rule fixes changed no verdicts.
+
+测试：全部 313 通过、2 xfail（原有）。新增 `tests/test_regulation_r7.py` 9 条；`tests/test_model_contradiction.py` 按新语义重写（21 条，都是假客户端，网络仍被禁止）；`tests/conftest.py` 只追加了默认假模型，原有禁网代码未动。其余测试文件未改。
+Tests: 313 passed, 2 xfailed. New `test_regulation_r7.py` (9); `test_model_contradiction.py` rewritten for the mandatory semantics (21, fake clients); `conftest.py` only appended the default fake model. No other test file changed.
+
+已知限制 / Known limits:
+- 模型对长篇真实答案里的细微错误（答非所条、引用别的条款）不敏感：6 条已确认错误记录漏了 4 条，靠规则兜底。The model misses subtle wrong-section errors in long real answers; the rules still catch them.
+- 金标准自检只用模型跑了 54/90（预算）；其余 36 条现在没有模型回复，重判时会是 unsure。Only 54/90 gold self-checks were run through the model.
+- 第 1、2 轮的中国法规记录（miit67）还没用模型检查重判；下次重判时会变为 unsure，直到跑过模型。Round-1/2 Chinese regulation records were not rescored; without model responses they would become unsure.
+- 正确的同义改写如果规则覆盖率不够（`Keeping a log is optional`）只能到 unsure，模型无法把它提为 pass。Correct synonyms with low rule coverage stay unsure; the model can only lower a verdict.
+- 旧的 `rescore_round5.py` / `rescore_round5b.py` 现在没有模型客户端，重跑会把法规题记为 unsure，只作历史记录保留。Old rescore scripts have no model client and are kept for history only.

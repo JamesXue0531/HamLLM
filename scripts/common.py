@@ -23,7 +23,8 @@ from regulation_check import (  # noqa: E402,F401
     relevant_official_text,
 )
 
-ROOT = Path("/workspace/hamllm")
+# The checkout this file lives in (worktrees too), never a fixed path.
+ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 SEEDS_PATH = DATA / "seeds" / "seeds.jsonl"
 VERIFIED_DIR = DATA / "verified"
@@ -608,13 +609,14 @@ def score_record(
     *,
     spice_status: str = "na",
     spice_notes: str = "",
-    contradiction_client=None,
+    contradiction_client=...,
 ) -> dict:
     """Shared official verdict used by every assemble() script.
 
-    contradiction_client: optional second-stage model check (round 5b),
-    used only for regulation seeds when HAMLLM_MODEL_CONTRADICTION=1.
-    Default None keeps every verdict unchanged.
+    contradiction_client: the mandatory model contradiction check for
+    regulation seeds (round 7). Omitted -> the default client installed by
+    the runner (model_contradiction.install_runner_client / set_default_client).
+    None or no default -> a regulation record the rules pass ends unsure.
 
     Covers gold_match, the Part 97 gold policy, strict_check, Python
     recomputation, fabricated 97.xxx citations, judge_error, and
@@ -778,10 +780,11 @@ def score_record(
         "script_reasons": computed["reasons"]
         + (["gold aspect unsure"] if gold_unsure and "gold aspect unsure" not in computed["reasons"] else []),
     }
-    if contradiction_client is not None and is_regulation_seed(seed):
-        from model_contradiction import apply_second_stage
+    if is_regulation_seed(seed):
+        import model_contradiction as mc
 
-        apply_second_stage(result, official_regulation_text(seed), answer, expl, contradiction_client)
+        client = mc.get_default_client() if contradiction_client is ... else contradiction_client
+        mc.apply_model_stage(result, official_regulation_text(seed), answer, expl, client)
     return result
 
 

@@ -1,0 +1,218 @@
+{
+  "round": 7,
+  "reason": "Round 7 (review r6): mandatory model contradiction check for regulation records (deepseek-v4-pro, non-thinking, replayed from saved calibration responses); rule fixes: 'at intervals not exceeding N' == 'at least every N', younger/older-than direction words, no wrong-section fail for faithful one-line answers.",
+  "status": "round 7 approved by James; review pending; local only, not pushed",
+  "offline": true,
+  "api_called": false,
+  "model_check": "mandatory; replayed from data/verified/fcc_part97/model_calibration_r7/responses.jsonl",
+  "replay_misses": 0,
+  "key_fact_coverage_threshold": 0.45,
+  "before": {
+    "open": {
+      "by_pool": {
+        "technician": {
+          "attempted": 409,
+          "verified": 406,
+          "unsure": 0,
+          "fail": 3
+        },
+        "general": {
+          "attempted": 423,
+          "verified": 416,
+          "unsure": 0,
+          "fail": 7
+        },
+        "extra": {
+          "attempted": 599,
+          "verified": 592,
+          "unsure": 0,
+          "fail": 7
+        },
+        "part97": {
+          "attempted": 90,
+          "verified": 89,
+          "unsure": 0,
+          "fail": 1
+        }
+      },
+      "totals": {
+        "attempted": 1521,
+        "verified": 1503,
+        "unsure": 0,
+        "fail": 18
+      }
+    },
+    "closed": {
+      "by_pool": {
+        "extra": {
+          "attempted": 30,
+          "verified": 26,
+          "unsure": 0,
+          "fail": 4
+        },
+        "part97": {
+          "attempted": 20,
+          "verified": 4,
+          "unsure": 3,
+          "fail": 13
+        },
+        "general": {
+          "attempted": 15,
+          "verified": 14,
+          "unsure": 0,
+          "fail": 1
+        },
+        "technician": {
+          "attempted": 15,
+          "verified": 15,
+          "unsure": 0,
+          "fail": 0
+        }
+      },
+      "totals": {
+        "attempted": 80,
+        "verified": 59,
+        "unsure": 3,
+        "fail": 18
+      }
+    }
+  },
+  "after": {
+    "open": {
+      "by_pool": {
+        "technician": {
+          "attempted": 409,
+          "verified": 406,
+          "unsure": 0,
+          "fail": 3
+        },
+        "general": {
+          "attempted": 423,
+          "verified": 416,
+          "unsure": 0,
+          "fail": 7
+        },
+        "extra": {
+          "attempted": 599,
+          "verified": 592,
+          "unsure": 0,
+          "fail": 7
+        },
+        "part97": {
+          "attempted": 90,
+          "verified": 89,
+          "unsure": 0,
+          "fail": 1
+        }
+      },
+      "totals": {
+        "attempted": 1521,
+        "verified": 1503,
+        "unsure": 0,
+        "fail": 18
+      }
+    },
+    "closed": {
+      "by_pool": {
+        "extra": {
+          "attempted": 30,
+          "verified": 26,
+          "unsure": 0,
+          "fail": 4
+        },
+        "part97": {
+          "attempted": 20,
+          "verified": 2,
+          "unsure": 3,
+          "fail": 15
+        },
+        "general": {
+          "attempted": 15,
+          "verified": 14,
+          "unsure": 0,
+          "fail": 1
+        },
+        "technician": {
+          "attempted": 15,
+          "verified": 15,
+          "unsure": 0,
+          "fail": 0
+        }
+      },
+      "totals": {
+        "attempted": 80,
+        "verified": 57,
+        "unsure": 3,
+        "fail": 20
+      }
+    }
+  },
+  "n_changed": 2,
+  "changed": [
+    {
+      "id": "fcc-part97-97.505-flash-closed",
+      "seed_id": "fcc-part97-97.505",
+      "mode": "closed",
+      "pool": "part97",
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "old_verified": true,
+      "new_verified": false,
+      "old_gold_policy": "lexical_match",
+      "new_gold_policy": "lexical_match",
+      "key_fact_coverage": 0.5,
+      "new_reasons": [
+        "model contradiction"
+      ],
+      "model_check": {
+        "status": "contradicts",
+        "span": "a person who holds a Technician license is credited with Element 2, a General licensee with Elements 2 and 3, and an Amateur Extra licensee with all three elements",
+        "note": "",
+        "usage": {
+          "prompt_tokens": 887,
+          "completion_tokens": 53,
+          "total_tokens": 940,
+          "prompt_tokens_details": {
+            "cached_tokens": 256
+          },
+          "prompt_cache_hit_tokens": 256,
+          "prompt_cache_miss_tokens": 631
+        }
+      }
+    },
+    {
+      "id": "fcc-part97-97.7-flash-closed",
+      "seed_id": "fcc-part97-97.7",
+      "mode": "closed",
+      "pool": "part97",
+      "old_verdict": "pass",
+      "new_verdict": "fail",
+      "old_verified": true,
+      "new_verified": false,
+      "old_gold_policy": "lexical_match",
+      "new_gold_policy": "lexical_match",
+      "key_fact_coverage": 0.294,
+      "new_reasons": [
+        "model contradiction"
+      ],
+      "model_check": {
+        "status": "contradicts",
+        "span": "except a space station or telecommand station",
+        "note": "",
+        "usage": {
+          "prompt_tokens": 635,
+          "completion_tokens": 26,
+          "total_tokens": 661,
+          "prompt_tokens_details": {
+            "cached_tokens": 256
+          },
+          "prompt_cache_hit_tokens": 256,
+          "prompt_cache_miss_tokens": 379
+        }
+      }
+    }
+  ],
+  "n_gold_policy_only_changed": 0,
+  "gold_policy_only_changed": [],
+  "rescored_at": "2026-11-20 19:38 America/New_York"
+}

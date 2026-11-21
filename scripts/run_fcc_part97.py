@@ -21,6 +21,8 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import ROOT  # noqa: E402  (checkout this script lives in)
+from model_contradiction import RUNNER_DEFAULT_CAP_CNY, install_runner_client  # noqa: E402
 from common import (  # noqa: E402
     fabricated_part97_citations,
     score_record,
@@ -60,9 +62,9 @@ JUDGE_MAX_TOKENS = 1200
 CAP_CNY = 25.0
 RESERVE_CNY = 0.5
 N_CLOSED = 80
-SEEDS_PATH = Path("/workspace/hamllm/data/seeds/fcc_part97.jsonl")
-MANIFEST_PATH = Path("/workspace/hamllm/data/seeds/fcc_part97_manifest.json")
-OUT_DIR = Path("/workspace/hamllm/data/verified/fcc_part97")
+SEEDS_PATH = ROOT / "data/seeds/fcc_part97.jsonl"
+MANIFEST_PATH = ROOT / "data/seeds/fcc_part97_manifest.json"
+OUT_DIR = ROOT / "data/verified/fcc_part97"
 OPEN_PATH = OUT_DIR / "open.jsonl"
 CLOSED_PATH = OUT_DIR / "closed.jsonl"
 COST_PATH = OUT_DIR / "cost.json"
@@ -207,6 +209,7 @@ def assemble(seed: dict, gen: dict, judge: dict | None, mode: str,
             "steps_state": computed["steps_state"],
             "script_reasons": scored["script_reasons"],
             "audit_reasons": audit_reasons,
+            "model_check": scored.get("model_contradiction"),
             "gold_policy": scored["gold_policy"],
             "fabricated_citations": fake_cites,
             "judge_final_correct": (judge or {}).get("final_correct"),
@@ -270,6 +273,8 @@ def _usage_tokens(u: dict) -> int:
 async def main() -> int:
     require_offpeak()
     get_api_key()
+    # Round 7: the model contradiction check is mandatory for regulation records.
+    install_runner_client(cap_cny=RUNNER_DEFAULT_CAP_CNY, log_dir=OUT_DIR / "model_check")
     seeds = load_jsonl(SEEDS_PATH)
     if len(seeds) < 1400:
         log(f"ERROR: expected ~1,500 seeds, got {len(seeds)}")
@@ -655,7 +660,7 @@ Source URLs are recorded in the manifest (NCVEC pool pages and eCFR Title 47 as 
         else:
             text = text.rstrip() + block
         RESULTS_PATH.write_text(text + "\n", encoding="utf-8")
-    reports = Path("/workspace/hamllm/reports/RESULTS.md")
+    reports = ROOT / "reports/RESULTS.md"
     if reports.exists() or RESULTS_PATH.exists():
         if reports.exists() or True:
             reports.write_text(RESULTS_PATH.read_text(encoding="utf-8"), encoding="utf-8")

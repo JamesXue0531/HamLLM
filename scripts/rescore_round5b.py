@@ -19,7 +19,7 @@ from common import KEY_FACT_COVERAGE_THRESHOLD, load_jsonl, official_regulation_
 from regulation_check import official_key_fact_coverage  # noqa: E402
 import run_fcc_part97 as R  # noqa: E402
 
-# run_fcc_part97 hard-codes /workspace/hamllm; rescore the checkout this
+# Paths now come from common.ROOT; kept explicit so this always rescores the checkout this
 # script lives in (e.g. a git worktree) instead.
 ROOT = Path(__file__).resolve().parents[1]
 R.SEEDS_PATH = ROOT / "data/seeds/fcc_part97.jsonl"

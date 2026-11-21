@@ -44,9 +44,9 @@
     },
     "part97": {
       "attempted": 20,
-      "verified": 4,
+      "verified": 2,
       "unsure": 3,
-      "fail": 13
+      "fail": 15
     },
     "general": {
       "attempted": 15,
@@ -177,6 +177,13 @@
       "n_changed": 0,
       "report": "data/verified/fcc_part97/verdict_rescore_round5b.json",
       "at": "2026-11-20 19:00 America/New_York",
+      "offline": true,
+      "api_called": false
+    },
+    "round7_mandatory_model_check": {
+      "n_changed": 2,
+      "report": "data/verified/fcc_part97/verdict_rescore_round7.json",
+      "at": "2026-11-20 19:38 America/New_York",
       "offline": true,
       "api_called": false
     }

@@ -932,6 +932,9 @@ _EN_BOUND_BEFORE = [
     (r"below|less\s+than|fewer\s+than|shorter\s+than|younger\s+than|under", "lt", False),
 ]
 _EN_BOUND_AFTER = [
+    # "every 10 minutes or more often" = interval <= 10 min (round 7)
+    (r"or\s+more\s+(?:often|frequently)", "le"),
+    (r"or\s+less\s+(?:often|frequently)", "ge"),
     (r"or\s+(?:more|older|greater|longer|over|above)", "ge"),
     (r"or\s+(?:less|fewer|younger|shorter|under|below)", "le"),
 ]
@@ -946,6 +949,9 @@ _ZH_BOUND_BEFORE = [
 _ZH_BOUND_AFTER = [(r"以上|及以上", "ge"), (r"以下|以内|之内|及以下", "le")]
 _EN_BOUND_RE = [(re.compile(rf"\b(?:{p})\s*$", re.I), d, a) for p, d, a in _EN_BOUND_BEFORE]
 _ZH_BOUND_RE = [(re.compile(rf"(?:{p})$"), d, a) for p, d, a in _ZH_BOUND_BEFORE]
+
+
+_INVERT = {"ge": "le", "le": "ge", "gt": "lt", "lt": "gt"}
 
 
 def _bound_for(t: str, start: int, end: int) -> tuple[str | None, bool]:
@@ -963,9 +969,13 @@ def _bound_for(t: str, start: int, end: int) -> tuple[str | None, bool]:
     # ("at least every 10", "至少由3名", "exceeding a total of 1").
     en_fill = re.compile(r"(?:\s+(?:a|an|the|every|each|total|of|time|period|of\s+a|for|by|team|power)\b)*\s*$", re.I)
     trimmed = en_fill.sub("", before)
+    # "at least every 10 minutes" bounds how often (interval <= 10 min), the
+    # same as "at intervals not exceeding 10 minutes": a bound word followed by
+    # every / each is about frequency, so the interval direction inverts.
+    per = bool(re.search(r"\b(?:every|each)\b", before[len(trimmed):], re.I))
     for rx, d, a in _EN_BOUND_RE:
         if rx.search(trimmed):
-            return d, a
+            return (_INVERT[d] if per else d), a
     zh = re.sub(r"\s+", "", before)[-8:]
     for k in range(len(zh) + 1):
         seg = zh[: len(zh) - k]  # drop up to 8 trailing filler chars (由, 每次, 的 ...)
@@ -985,6 +995,9 @@ def extract_quantities(text: str) -> list[Quantity]:
                lambda m: f"{float(m.group(1)) + 0.5:g} {m.group(2)}", t)
     t = re.sub(r"\b(\d+(?:\.\d+)?)\s+and\s+a\s+half\s+([a-z]+)",
                lambda m: f"{float(m.group(1)) + 0.5:g} {m.group(2)}", t)
+    # Bare ages: "younger than 21", "21 or older" -> years (round 7).
+    t = re.sub(r"\b(younger|older)\s+than\s+(\d+)\b(?!\s*(?:years?|yrs?)\b)", r"\1 than \2 years old", t)
+    t = re.sub(r"\b(\d+)\s+or\s+(older|younger)\b", r"\1 years old or \2", t)
     t = re.sub(r"\byears?\s+or\s+older\b", "years old or older", t)
     t = re.sub(r"\btwice\b", "2 times", t)
     t = re.sub(r"\bthrice\b", "3 times", t)
@@ -1513,6 +1526,11 @@ def check_section(official_src: str, claimed: str) -> list[str]:
         return []
     coverage = official_key_fact_coverage(official_src, claimed)
     if coverage >= 0.20:
+        return []
+    # A short answer about one sub-rule whose own words come from the official
+    # text ("Keeping a log is optional" vs "is not required to keep a log") is
+    # on-section even though it covers little of a long section (round 7).
+    if claim_precision(official_src, claimed) >= CLAIM_PRECISION_THRESHOLD:
         return []
     official_nums = {f.split(":", 1)[1] for f in facts if f.startswith("num:")}
     claimed_nums = set(re.findall(r"\b\d+(?:\.\d+)?\b", claimed))

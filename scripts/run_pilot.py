@@ -15,6 +15,8 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import ROOT  # noqa: E402  (checkout this script lives in)
+from model_contradiction import RUNNER_DEFAULT_CAP_CNY, install_runner_client  # noqa: E402
 from common import (  # noqa: E402
     gold_agrees,
     numeric_checks,
@@ -441,6 +443,7 @@ def assemble_record(seed, model, gen_obj, judge_obj, latency_gen, latency_judge)
             "steps_state": computed["steps_state"],
             "script_reasons": scored["script_reasons"],
             "audit_reasons": scored["audit_reasons"],
+            "model_check": scored.get("model_contradiction"),
             "fabricated_citations": scored["fake_cites"],
             "gold_policy": scored["gold_policy"],
             "strict_explanation_error": strict["explanation_error"],
@@ -509,6 +512,8 @@ async def run_phase(name, jobs, worker, concurrency) -> None:
 async def main() -> int:
     require_offpeak()
     get_api_key()  # fail early, do not print
+    # Round 7: the model contradiction check is mandatory for regulation records.
+    install_runner_client(cap_cny=RUNNER_DEFAULT_CAP_CNY, log_dir=VERIFIED_DIR / "model_check")
     seeds = load_jsonl(SEEDS_PATH)
     if len(seeds) != 200:
         log(f"ERROR: expected 200 seeds, got {len(seeds)}")
@@ -845,7 +850,7 @@ Token 用量 / token usage:
         "- This pilot did not train a model and did not create a GitHub repository.\n"
     )
     RESULTS_PATH.write_text(md, encoding="utf-8")
-    Path("/workspace/hamllm/reports/RESULTS.md").write_text(md, encoding="utf-8")
+    (ROOT / "reports/RESULTS.md").write_text(md, encoding="utf-8")
     log(f"wrote {RESULTS_PATH}")
 
 
