@@ -7,6 +7,8 @@
 
 ## 结论 / Verdict
 
+> 最新 / Latest（2026-11-20, `273775c`）：法规判定第 7 轮测试通过，详见文末。Regulation-verdict round 7 passed; see the end of this file.
+
 **不通过 / FAIL**：原有 23 条全部通过；新增边界用例 26 条，其中 13 条失败，都是同一个根因。
 **FAIL**: All 23 existing tests pass. Of the 26 new edge-case tests, 13 fail, and they all share one root cause.
 
@@ -85,3 +87,42 @@ Same as code review round 1, item 3. In `test_fabricated_part97_citation_fails`,
 ## 遗留（低，不阻塞）/ Open (Low, non-blocking)
 - `run_round2.assemble` / `run_pilot.assemble_record` 收到非 dict 的 judge（list、str）时会抛 `AttributeError`。目前走不到这条路径，因为 `extract_json_lenient` 只返回 dict 或抛错。测试里已标成 xfail，以后修。
 - `run_round2.assemble` / `run_pilot.assemble_record` raise `AttributeError` when the judge is not a dict (list or str). The path is unreachable today because `extract_json_lenient` only returns a dict or raises. It is marked xfail in the tests, to fix later.
+
+---
+
+# 判定统一 / Shared verdict — `83979d3`
+
+- 新增 `tests/test_assemble_parity.py`（测试工程师）：三个 assemble 函数在 7 种评委输入下结果一致，假条款 `47 CFR 97.999z` 三处都判 fail。修复前在 `d9ea944` 上失败 2 条（`run_round2` 把假条款判成核验通过）；改用共用的 `common.score_record` 后 16/16 通过。
+- Added `tests/test_assemble_parity.py`: the three assemble functions agree under 7 judge variants, and a fake `47 CFR 97.999z` citation fails in all three. It failed 2 tests on `d9ea944` (`run_round2` verified the fake citation); with the shared `common.score_record` it is 16/16.
+
+# FCC Part 97 法规判定 / Part 97 regulation verdicts — 第 3 到 7 轮 / rounds 3–7
+
+James 的规则（2026-11-20）：只差措辞可以过；数字、年龄、功率、频段、区域、执照等级、可以/必须与原文矛盾，或编造条款号，必须判 fail；判断不了就判 unsure。
+James's rule (2026-11-20): a wording-only difference may pass; a contradiction of numbers, ages, power, bands, region, license class or may/must, or an invented section number, must fail; if unclear, unsure.
+
+| 轮次 / Round | 提交 / Commit | 测试结论 / Test verdict | 要点 / Key findings |
+|---|---|---|---|
+| 3 | James 措辞规则重打分 / wording-rule rescore (12 flips) | 不通过 / FAIL | 12 条翻成 pass 里有 6 条是真矛盾（97.401、97.513、97.303(a)-(e)、97.311、97.407(d)、97.301(c)(d)）。6 of the 12 flips were real contradictions. |
+| 4 | `4d9b781` | 不通过 / FAIL | 6 条都改判 fail，但照抄原文只改一个数字仍判 pass（Bug 1），40 m Region 2 正确答案被误判 fail（Bug 2）。`tests/test_part97_regressions.py`：15 条中 9 过 6 败。All 6 now fail, but near-verbatim gold with one number changed still passed (Bug 1) and a correct 40 m Region 2 answer failed (Bug 2); regressions 9/15. |
+| 5 | `dd68bd0` | 不通过 / FAIL | 回归 15/15，155 passed。新探测发现：上下限方向词（at least/at most、minimum/maximum、exceeding/below、至少/至多）、否定义务（is not required、无须）、中文"只能"都没查；3 条频段表条款的标准答案自己评自己判 fail（`8b9acc8` 就有）。Regressions 15/15; new probes: limit-direction words, negated obligations and Chinese 只能 unchecked; the verbatim gold of 3 band-table sections failed against itself (pre-existing). Script: `/workspace/probe_r5_regulation.py`. |
+| 6 | `ae1ada8` | 不通过 / FAIL | 297 passed；我的 33 + 43 条探测里只有 2 条不符（"younger than 21" 漏判、"Keeping a log is optional" 误判）。但代码评审 34 条新说法里有 11 条说反了仍判 pass，所以测试结论也改成不通过。297 passed; my probes mostly passed, but 11 of the reviewer's 34 unseen wordings still verified, so testing also failed. Script: `/workspace/probe_r6_regulation.py`. |
+| 7 | `73e0a54` + `273775c` | **通过 / PASS** | 法规题必须过模型矛盾检查（deepseek-v4-pro 非思考模式，提示词 r7-1）：规则和模型都判 pass 才核验通过，没配模型、出错或读不懂都判 unsure。Regulation records must pass both the rules and the model contradiction check; no client, an error or an unreadable reply gives unsure. |
+
+## 第 7 轮复测 / Round 7 retest
+
+- 测试 / Tests: 共用目录 313 passed, 2 xfailed；干净 checkout（`273775c`）309 passed, 4 skipped, 2 xfailed, 0 failed（`data/raw` 被 gitignore，NCVEC 原始文件不在时跳过）。Shared tree 313 passed, 2 xfailed; clean checkout 309 passed, 4 skipped (gitignored raw NCVEC files), 2 xfailed, 0 failed.
+- 校准重放 / Calibration replay: 用保存的 295 条模型回复离线重放全部 331 条用例，与 `model_calibration_r7/calibration.json` 逐条一致，0 处差异，没有调 API。Offline replay of all 331 items from the 295 saved replies matched `calibration.json` row for row (0 diffs); no API calls.
+  - 反例 105 条：104 fail、1 unsure，**0 条核验通过**。Counterexamples: 104 fail, 1 unsure, **0 verified**.
+  - 正确等价写法 43 条：42 pass、1 unsure（"Keeping a log is optional"，覆盖率 0），**0 误判 fail**。Correct paraphrases: 42 pass, 1 unsure, **0 false fails**.
+  - 规则已判 pass 的真实记录 93 条：91 pass，模型新判 2 条 fail，已对照原文复核为真错：闭卷 97.7（原文没有"空间电台或遥控电台除外"这个例外）、闭卷 97.505（执照换算元素说错）。Real records the rules passed: 91 pass, 2 newly failed and confirmed against the official text (97.7 invents an exception; 97.505 misstates element credit).
+  - 模型单独会漏 4 条已知真错（97.401、97.303、97.301(c)(d)、97.513），其中 3 条规则判 fail、97.513 规则判 unsure，所以规则和模型两步都要保留。The model alone misses 4 known errors; the rules catch 3 and mark 97.513 unsure, so both stages stay.
+- 提示词注入 / Prompt injection: 答案里的 `<<<` / `>>>` 会被替换，跳不出数据块。`<<<` / `>>>` in an answer are neutralised, so it cannot close the data block.
+- 打分变化 / Score change: 闭卷 59/80 → 57/80，闭卷 Part 97 4/20 → 2/20；开卷和三个考试题库不变。Closed 59/80 → 57/80, closed Part 97 4/20 → 2/20; open and exam pools unchanged.
+- 校准费用 / Calibration cost: ¥0.93（295 次调用 / calls）。
+
+## 遗留（跑中文语料前要做）/ Open before the Chinese corpus run
+- 36 条 Part 97 标准答案还没过模型，现在判 unsure（不会判 fail）。36 gold answers are not yet model-checked and score unsure.
+- 中文法规还没用真模型校准；中文词表只在构造的例子上测过。先小跑约 10 条、人工复核（花钱要 James 批）。Chinese regulations are not yet calibrated with the real model; run about 10 items and review by hand first (spend needs James's approval).
+- 技术专家报告的"54 条重放对不上"我这边没复现（我的重放 0 差异），需要查清；以后改提示词要升 `PROMPT_VERSION`。The reported 54 replay mismatches did not reproduce here (0 diffs); to be explained, and `PROMPT_VERSION` must be bumped on any prompt change.
+- 低 / Low: 规则不认识的正确同义说法会停在 unsure（模型只能把结果往下打）；执行方说反（如 FCC 和 VEC 对调）只靠模型查。Correct synonyms the rules don't know stay unsure; swapped actors (FCC vs VEC) rely on the model only.
+- 低 / Low: 非 dict 的评委输入仍是 xfail（见第 2 轮）。Non-dict judge input is still xfail (see round 2).
