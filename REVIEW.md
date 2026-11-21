@@ -536,3 +536,54 @@ Clean checkout 331 passed / 4 skipped / 2 xfailed; with raw data 335 passed / 2 
 
 下一步：测试工程师在真实导出文件上复查；开 GPU 与花费需 James 本人批准。
 Next: tester re-checks the real export; GPU and spending need James's own approval.
+
+---
+
+## 第 10 轮（新分支第 1 轮）/ Round 10 (round 1 of this branch) — `feat/lora-trial` `426065e..05d51d9`（2026-11-20，America/New_York）
+
+**结论 Verdict：退回 / Changes requested**（需每项 ≥8 / every score must be ≥8）
+
+| 项目 Criterion | 分数 Score |
+|---|---|
+| 正确性 Correctness | 4 |
+| 边界与错误处理 Edge cases & error handling | 5 |
+| 安全 Security | 8 |
+| 可读性与命名 Readability & naming | 8 |
+| 测试覆盖 Test coverage | 5 |
+| 性能 Performance | 5 |
+
+单元测试 352 通过、4 跳过、2 预期失败。路径和查重这两道保护写得对。但真正花钱的训练和评测路径从没跑过，有几处会白花钱或得出错误结论。
+Unit tests 352 passed / 4 skipped / 2 xfailed. The path and holdout guards are right, but the paid training/eval path has never been exercised, and several defects would waste money or produce wrong conclusions.
+
+### 必须修改 / Must fix
+
+1. **`scripts/lora_train.py:189` `max_steps=10000` 覆盖 `num_train_epochs`。** HF/TRL 里 `max_steps>0` 优先于 epoch 数。1,362 条约 32 万 token，按 2048 打包、有效 batch 16，每个 epoch 只有约 10 步，10,000 步约等于 1,000 个 epoch。结果会严重过拟合，一直跑到花费上限才停，白花约 ¥57。`SFTConfig` 不要传 `max_steps`（或传 -1），步数上限只留给 `CostGuard`。
+   **`max_steps=10000` overrides `num_train_epochs`.** ~10 steps/epoch here, so this is ~1,000 epochs: massive overfit and a run to the money cap. Don't pass it to `SFTConfig`; keep the step cap in `CostGuard` only.
+
+2. **训练格式和评测格式对不上。** 训练记录的 `question` 不带选项，`answer` 是选项原文（例如 `"Advancing skills in the technical…"`），没有字母。评测却从输出里抽 A–D 字母（`lora_eval.py:52-69`）。训练后模型更会答成文字，评测就会系统性误判。评测题和训练数据要用同一种格式：要么训练数据也带选项和字母，要么评测按选项文字匹配。
+   **Train/eval format mismatch.** Training has no choices and prose answers; eval extracts letters. Use one format for both (choices + letter in training, or score by choice-text match).
+
+3. **`scripts/lora_eval.py:64` 字母解析会出错。** 已复现：`"I think a dummy load, so D"` 解析成 `A`，`"It is a C-class amplifier... answer B"` 解析成 `A`，`"B is wrong; the answer is C"` 解析成 `B`。原因是不区分大小写，冠词 `a` 也被当成选项。请改为要求固定输出格式（如 `Answer: X`）、严格解析、只认大写；解析失败算错，并按题库报告解析失败率。
+   **Letter parsing is wrong.** Reproduced above; the article "a" is read as choice A. Require a fixed `Answer: X` format, parse strictly (uppercase only), count parse failures as wrong and report the failure rate per pool.
+
+4. **`scripts/lora_eval.py` 没有生成步骤。** 它只给外部传进来的预测 JSON 打分，`DECODING` 只是写进报告的元数据。要求的"训练前后同一套题、同一解码设置"在代码里没有保证，评测提示词也没有经过评审。请把生成写进脚本：同一个提示词模板、`DECODING` 真正传给 `generate`，base 和 adapter 各跑一次。
+   **No generation step.** It only scores external prediction JSON; `DECODING` is metadata only. Put generation in the script with one prompt template and `DECODING` actually passed to `generate` for both base and adapter.
+
+5. **`scripts/lora_eval.py:157,225-235` 缺数据时照样出分。** 没传 `--adapter-preds`、缺 id、CRAC 原始数据缺失（`:136-138` 整个题库跳过），都只给警告，退出码还是 0；缺的预测直接算错。请在以下情况报错退出：两边题目 id 集合和留出名单不一致、任一题库的题数不等于 `EXPECTED_N`、有题没有标准答案。
+   **Missing data still yields scores with exit 0.** Fail when the id sets differ from the holdout, when a pool's count ≠ `EXPECTED_N`, or when gold is missing.
+
+6. **`scripts/lora_guards.py:109-110,146` 不带时区的时间会被当成 UTC，未来的时间又被截成 0。** AutoDL 显示的是北京时间。填 `2026-11-21 11:00` 会被当成 UTC，比实际晚 8 小时，计费保护在头 8 小时完全不起作用（已复现）。不带时区的时间请直接拒绝；开始时间晚于当前时间也要拒绝。
+   **Naive timestamps are taken as UTC, and future starts are clamped to 0 elapsed.** A Beijing-time value makes the guard blind for 8 h. Reject naive and future start times.
+
+7. **关机只在训练步之间检查。** 下模型、训练正常跑完之后、评测，以及训练卡住的时候，都没人管。`train()` 正常结束不会关机（`:193-199`），评测也不受保护，机器会一直按 ¥6.8/小时计费。请开机后马上设一个和训练无关的硬关机（比如 `shutdown -h +N`，或后台计时进程），N 按 ¥60 上限减去余量来算，覆盖整个会话，包括评测。还要先在无卡模式下实测一次，确认 AutoDL 上这条关机命令真的会停止计费。
+   **Shutdown is only checked between training steps.** Download, post-training, eval and hangs are unguarded, and normal completion never powers off. Arm an independent hard shutdown at boot for the whole session (incl. eval), and verify once in no-GPU mode that it actually stops AutoDL billing.
+
+8. **`scripts/lora_train.py:167-192` 训练代码跑起来就会报错。** `GuardCallback` 没有继承 `transformers.TrainerCallback`，HF 会对每个事件调用 `on_init_end` 等方法，缺方法就抛 `AttributeError`。`train_dataset` 传的是字符串列表，不是 `datasets.Dataset`。新版 TRL 里 `tokenizer=` 已改名为 `processing_class=`，`max_seq_length` 已改名为 `max_length`。请固定 unsloth、trl、transformers 的版本，并在 CPU 或无卡模式下用一个很小的随机模型跑 1–2 步冒烟测试，把真实的训练路径跑通，再开 GPU。
+   **The trainer path would crash.** Callback not a `TrainerCallback`; dataset is a list not a `Dataset`; TRL arg renames. Pin versions and add a 1–2 step smoke test with a tiny random model on CPU / no-GPU mode before renting the GPU.
+
+9. **`.gitignore` 没有排除 `data/train_runs/` 和 `reports/`。** 适配器权重有几百 MB，检查点每 50 步存一次，很容易被误提交。
+   **`data/train_runs/` and `reports/` are not gitignored.** Adapter weights and checkpoints could be committed by mistake.
+
+10. **测试 `tests/test_lora_guards.py`。** 为 1、3、5、6、7 各加离线回归：传给 `SFTConfig` 的参数里没有正的 `max_steps`、字母解析的反例、id 集合不一致时报错、拒绝不带时区和未来的开始时间、正常结束也会关机。第 8 条用冒烟测试覆盖。
+    **Tests.** Offline regressions for 1, 3, 5, 6, 7; smoke test for 8.
+
