@@ -664,3 +664,34 @@ Re-ran: 459 passed / 3 skipped / 2 xfailed. The round-11 must-fix is resolved, a
 在 AutoDL 无卡模式下运行 `scripts/autodl_shutdown_check.sh`，确认实例确实关机并停止计费，然后把结果写进 `PLAN.md`。开 GPU 要花钱，按规定需要 James 本人确认。
 Run `scripts/autodl_shutdown_check.sh` in no-GPU mode, confirm the instance stops and billing ends, and record it in PLAN.md. The GPU spend needs James's own approval.
 
+
+---
+
+## 第 13 轮 / Round 13 — PR #6 `fix/gpu-smoke-model-path` `9ec071e..c77da6e`（2026-11-20，America/New_York）
+
+**结论 Verdict：通过 / Approved**
+
+| 项目 Criterion | 分数 Score |
+|---|---|
+| 正确性 Correctness | 9 |
+| 边界与错误处理 Edge cases & error handling | 8 |
+| 安全 Security | 8 |
+| 可读性与命名 Readability & naming | 8 |
+| 测试覆盖 Test coverage | 8 |
+| 性能 Performance | 8 |
+
+本地复跑：467 通过、3 跳过、2 预期失败。我也用 `--dry-run` 实测了流程脚本：`--model` 正确传给了训练（评测同理），带 `--smoke-steps` 时会跳过评测、跑完不关机。几层计费保护都还在：
+- 独立看门狗在试跑模式下照样启动；
+- 训练脚本里的 `CostGuard` 在花费到上限时仍会关机，因为它只看 `--no-poweroff`，不受 `--poweroff-on-exit` 影响；
+- 负数的 `--smoke-steps` 会被拒绝。
+
+`.gitignore` 加了 `Qwen/`，`torchao==0.13.0` 已固定。
+Re-ran: 467 passed / 3 skipped / 2 xfailed. Pipeline dry-run confirms `--model` reaches train/eval and smoke mode skips eval and doesn't power off at the end. The independent watchdog is still armed and a budget halt still powers off. `Qwen/` is ignored and `torchao` is pinned.
+
+### 非阻断建议 / Non-blocking
+
+- 试跑和正式训练默认用同一个 `--out` 目录。试跑留下的 adapter 和检查点可能和正式训练的混在一起。建议试跑另指一个 `--out`，比如 `data/train_runs/smoke`。
+  Smoke and real runs share the default `--out`; use a separate dir for smoke runs so a smoke adapter can't be mistaken for the real one.
+- 第 12 轮遗留的两条还没改："Neither A nor B" 的解析，以及评测脚本的 `CostGuard` 拿不到 `--rate` 和 `--max-hours`。
+  Round-12 leftovers still open: "Neither A nor B" parsing; the eval `CostGuard` doesn't get `--rate`/`--max-hours`.
+
