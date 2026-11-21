@@ -413,3 +413,49 @@ This is the regex treadmill. I no longer ask for complete regex coverage; I ask 
 
 FCC 数据已经合进 main，这次没有影响。上面 1-4 做完、重新评审通过之前，不要用这套检查跑中文语料。
 The merged FCC data is unaffected. Do not run the Chinese corpus until 1-4 pass re-review.
+
+
+## 第 7 轮评审（代码评审）/ Round 7 review (reviewer) — `73e0a54` on `fix/regulation-generic`（2026-11-20，America/New_York）
+
+**结论：通过（代码）。/ Verdict: approved (code).**
+
+| 项目 / Criterion | 分数 / Score |
+|---|---|
+| 正确性 / Correctness | 8 |
+| 边界与错误处理 / Edge cases & errors | 8 |
+| 安全 / Security | 9 |
+| 可读性与命名 / Readability & naming | 8 |
+| 测试覆盖 / Test coverage | 8 |
+| 性能 / Performance | 8 |
+
+已核实（全部离线，没有调用模型，没有花钱）/ Verified offline, no model calls:
+- 在 `/workspace/hamllm` 复跑：313 passed、2 xfailed。
+  Reran: 313 passed, 2 xfailed.
+- 第 6 轮我那 34 条（`/workspace/review_probe_r6.py`）用保存的模型回复（`ReplayClient`）重放：34/34 符合预期，没有找不到对应回复的。11 条规则漏掉的，模型都判了 contradicts，引用的原句也对；正确的写法都判 consistent，"intervals not exceeding 10 minutes" 判 pass。
+  Replayed my 34 round-6 probes against saved responses: 34/34 as expected, 0 replay misses.
+- 不传模型 client 时，法规题判 unsure、不算核验（必经步骤确实生效）。
+  With no client, a regulation record is unsure / not verified, so the model stage is mandatory.
+- `calibration.json`：105 条反例里 0 条被核验通过；43 条正确写法 0 条误判 fail；93 条真实记录里模型新判 fail 2 条（97.505、97.7）。295 次调用，推理 token 0，空回复 0，花了 ¥0.93，没超过 ¥1。
+  Calibration: 0 of 105 counterexamples verified; 0 false fails among 43 known-good answers; 2 new real fails; 295 calls, 0 reasoning tokens, 0 empty replies, ¥0.93.
+- 原文和答案都放进了分隔块，`<<<` 和 `>>>` 做了转义；有硬性预算上限；git 历史扫描没有发现密钥。
+  Delimited and neutralised prompt blocks; hard budget cap; no secrets in history.
+
+### 合并前要修（小问题）/ Fix before merge (minor)
+
+1. 在干净的 worktree 里跑测试，有 4 条失败（`tests/test_parse_ncvec.py` 等）。原因是脚本改成用仓库自己的目录后，`data/raw/*-official.txt` 被 gitignore 了，干净 checkout 里没有这些文件。原始数据不在时，这几条要 `pytest.skip`。
+   In a clean worktree 4 tests fail because the gitignored `data/raw/*-official.txt` files are missing; skip them when raw data is absent.
+
+### 跑中文语料之前 / Before the Chinese corpus
+
+- 查清 probe_r5 标准答案重放时 54 条对不上的原因：提示词和保存时的不一致。改了提示词，必须提升 `PROMPT_VERSION`，旧的回复不能再拿来重放。
+  Explain the 54 replay mismatches; bump `PROMPT_VERSION` on any prompt change and never replay across versions.
+- 剩下 36 条标准答案还没过模型检查，跑完之前都记 unsure，不算核验。
+  The 36 gold answers not yet model-checked stay unsure.
+- 中文法规先拿 10 条左右真实条文小跑一次，人工复核以后再跑全部。花钱要 James 批。
+  Pilot about 10 real Chinese regulations with manual review first; spending needs James's approval.
+
+### 不阻塞 / Non-blocking
+
+- 规则查不出的正确同义说法只能判 unsure，这种设计可以接受，保守。
+- 闭卷从 59/80 降到 57/80：多抓到的 2 条是真错，这是预期的改进。
+  Closed-book 59/80 → 57/80 reflects two real errors caught.
