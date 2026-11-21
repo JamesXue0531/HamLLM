@@ -459,3 +459,49 @@ The merged FCC data is unaffected. Do not run the Chinese corpus until 1-4 pass 
 - 规则查不出的正确同义说法只能判 unsure，这种设计可以接受，保守。
 - 闭卷从 59/80 降到 57/80：多抓到的 2 条是真错，这是预期的改进。
   Closed-book 59/80 → 57/80 reflects two real errors caught.
+
+---
+
+## 第 8 轮（新分支第 1 轮）/ Round 8 (round 1 of this branch) — `fix/pre-chinese` `5c11c5a..ce398eb`（2026-11-20，America/New_York）
+
+**结论 Verdict：退回 / Changes requested**（需每项 ≥8 / every score must be ≥8）
+
+| 项目 Criterion | 分数 Score |
+|---|---|
+| 正确性 Correctness | 7 |
+| 边界与错误处理 Edge cases & error handling | 6 |
+| 安全 Security | 9 |
+| 可读性与命名 Readability & naming | 8 |
+| 测试覆盖 Test coverage | 7 |
+| 性能 Performance | 9 |
+
+全套测试 325 通过、2 预期失败（含原始数据）。`PROMPT_VERSION` 与重放修复正确：版本化键优先、r7-1 旧键可重放、版本不符即 miss→unsure，没有问题。留出名单可复现，分层与 41/42/60/138 数字核对一致。用现有 `open.jsonl` 实测：过滤去掉 143 条，剩余记录与留出题干 0 条完全重合、0 条共享 8 词片段。问题在于"训练集怎么导出"和"查重怎么防漏"。
+325 passed, 2 xfailed (with raw data). The `PROMPT_VERSION`/replay fix is correct: versioned key first, r7-1 legacy key still replays, version mismatch misses → unsure. The holdout list is reproducible and the 41/42/60/138 counts check out. On the current `open.jsonl`, filtering drops 143 rows and the rest has 0 exact and 0 8-gram overlaps with holdout stems. The problems are in how the training export is built and how the leak check can be evaded.
+
+### 必须修改 / Must fix
+
+1. **`data/train/README.md:14`、`PLAN.md` §15 把闭卷评测集导入训练。** 导出命令包含 `--from data/verified/fcc_part97/closed.jsonl`，而这 80 条正是 §13/`PLAN.md:318` 的"闭卷抽检"评测集（59→57/80 的那个）。训练后再拿它评测就是泄漏。请从导出命令里删掉 `closed.jsonl`，并让 `holdout.py check` 也拒绝含 `mode=="closed"` 或闭卷评测 id 的记录。
+   **The closed-book eval set is fed into training.** The export command includes `closed.jsonl`, which is exactly the 80-item closed-book eval (the 59→57/80 one). Drop it from the export and make `check` reject `mode=="closed"` / closed-eval ids.
+
+2. **`scripts/holdout.py:254-262` 过滤不看 `verified`。** 实测 `filter` 后 1378 条里有 16 条 `verified=False`。方案说"只用已核验的 1,503 条"，但导出会把未核验记录也放进训练。`filter` 必须只保留 `verified is True`，`check` 遇到非 True 也要报错。另外方案里的"1,503 条"是去留出题之前的数，去掉后实际约 1,362 条，请在 PLAN/RESULTS 写明真实训练条数。
+   **`filter` ignores `verified`.** 16 of the 1378 kept rows are `verified=False`. Keep only `verified is True`, have `check` fail otherwise, and state the real post-holdout count (≈1,362, not 1,503) in PLAN/RESULTS.
+
+3. **`scripts/holdout.py:307-310`、`:232-234` 没有训练文件时直接通过。** 现在 `data/train/` 里没有 jsonl，`check` 输出 `training_files: []` 且退出码 0。查重是开训前的闸门，空集不能算通过：0 个文件或 0 条记录应返回非 0。
+   **Vacuous pass.** With no training files, `check` exits 0. As the pre-training gate it must fail on 0 files / 0 records.
+
+4. **`scripts/holdout.py:218-229` 改写记录的 id 能绕过。** 已复现：`cn-cracA-MC1-0016-para`（留出题 `MC1-0016`，后缀不在 `GENERATED_SUFFIX` 里，前缀又不是 `cn-crac-`）判为不泄漏。请按 `(^|-)<source_id>(-|$)` 在整个 id 里匹配，而不是只看开头/结尾。
+   **Rewrite ids slip through.** Reproduced: `cn-cracA-MC1-0016-para` is not flagged. Match `(^|-)<source_id>(-|$)` anywhere in the id, not just prefix/suffix.
+
+5. **`scripts/holdout.py:32,210-214` 只看顶层固定字段。** 已复现：`{"meta":{"seed_id":…}}`、`{"parent_ids":[…]}` 都漏掉。要么递归检查所有以 `id`/`ids` 结尾的字段（含列表），要么"失败即关闭"：训练记录没有可识别的来源字段就报错。
+   **Only fixed top-level fields are checked.** Nested `meta.seed_id` and list `parent_ids` are missed. Recurse into all `*id`/`*ids` fields (lists too), or fail closed on records with no recognisable lineage field.
+
+6. **缺内容级查重。** 只靠 id，id 规则一变就失效。请在 `check` 里加题干规范化后的精确匹配 + n-gram（如 8 词）重合检查：NCVEC 题干在 `data/seeds/fcc_part97.jsonl`；CRAC 题干只在本地 gitignore 的原始文件里，有就查，没有就明确提示"CRAC 内容查重未运行"。
+   **No content-level check.** Add normalised exact-stem + 8-gram overlap against holdout stems (NCVEC from seeds; CRAC from the local gitignored raw file when present, with an explicit warning when absent).
+
+7. **测试 `tests/test_holdout.py`。** 为 1–6 各加离线回归：闭卷记录、`verified=False`、空训练目录、`-para` 改写 id、嵌套/列表来源字段、同题干新 id，都必须被拒。
+   **Tests.** Add one offline regression for each of 1–6.
+
+### 开训前仍需 / Still required before training
+- 测试工程师用修好后的 `check` 在真实导出文件上跑通（非空、0 泄漏）。
+- GPU 与中文小跑两笔花费由 James 本人批准。
+
