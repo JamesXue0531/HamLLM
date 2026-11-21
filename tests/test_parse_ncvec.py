@@ -3,7 +3,17 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import pytest
+
 from build_seeds import RAW_DIR, parse_ncvec
+
+_OFFICIAL = ("technician-official.txt", "general-official.txt", "extra-official.txt")
+_MISSING = [n for n in _OFFICIAL if not (RAW_DIR / n).is_file()]
+
+# data/raw/*-official.txt is gitignored; skip in a clean checkout.
+pytestmark = pytest.mark.skipif(
+    bool(_MISSING), reason=f"official NCVEC raw files not present: {_MISSING}"
+)
 
 RECOVERED = {
     "G1A03": "B",
