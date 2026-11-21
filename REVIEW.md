@@ -587,3 +587,45 @@ Unit tests 352 passed / 4 skipped / 2 xfailed. The path and holdout guards are r
 10. **测试 `tests/test_lora_guards.py`。** 为 1、3、5、6、7 各加离线回归：传给 `SFTConfig` 的参数里没有正的 `max_steps`、字母解析的反例、id 集合不一致时报错、拒绝不带时区和未来的开始时间、正常结束也会关机。第 8 条用冒烟测试覆盖。
     **Tests.** Offline regressions for 1, 3, 5, 6, 7; smoke test for 8.
 
+
+---
+
+## 第 11 轮（本分支第 2 轮）/ Round 11 (round 2 of this branch) — `feat/lora-trial` `9f9204c..2891382`（2026-11-20，America/New_York）
+
+**结论 Verdict：退回 / Changes requested**（只剩 1 条必须修改 / one must-fix left）
+
+| 项目 Criterion | 分数 Score |
+|---|---|
+| 正确性 Correctness | 7 |
+| 边界与错误处理 Edge cases & error handling | 8 |
+| 安全 Security | 8 |
+| 可读性与命名 Readability & naming | 8 |
+| 测试覆盖 Test coverage | 7 |
+| 性能 Performance | 8 |
+
+本地复跑：443 通过、3 跳过、2 预期失败。第 10 轮的 10 条都已修复：`max_steps=-1` 加 2 倍步数上限，训练和评测共用一套格式，打乱选项并做均衡，数据缺失时退出码为 2，拒绝不带时区和未来的开始时间，花费上限 ≤ ¥60，独立看门狗在 ¥58.3 关机，总控脚本在 `finally` 里关机，用了 `TrainerCallback` 和 `Dataset`，固定了版本，加了 `.gitignore`。
+Re-ran locally: 443 passed / 3 skipped / 2 xfailed. All 10 round-10 items are fixed.
+
+### 必须修改 / Must fix
+
+1. **`scripts/lora_format.py:178-181` `extract_letters` 取的是全文最后一个答案标记，解释里一提到别的选项就会判错。** 训练时要求先写 `Answer: X` 再写解释，训练数据的解释本身也会提到字母（例如 "choice C"），所以模型的解释里很可能出现 "answer D" 这类说法。已复现：
+   - `"Answer: B\n\nOption A is wrong, so answer D is a common trap."` → `D`
+   - `"Answer: B\n\nThe answer A would be correct for 2 m, not here."` → `A`
+   - `"Answer: C\n\nA common mistake is to pick answer B."` → `B`
+   - `"So the answer is A or B."` → `A`（应判为解析失败 / should be a parse failure）
+   - `"Answer: B and C"` → `B`（多选题漏掉了 C / multi-answer loses C）
+
+   这会系统性地压低微调后模型的分数，前后对比也就不可信了。请改为：优先读第一个非空行开头的 `Answer: X`，这正是训练要求的格式。只有第一行不是这个格式时才退回现在的启发式规则，并且取第一个标记，不取最后一个。像 "A or B" 这样有歧义的回答算解析失败；多选题要支持 "and"。上面 5 个例子都要写进 `tests/test_lora_format.py`。
+   **The parser takes the last answer marker in the whole reply**, so an explanation mentioning another letter flips the result (reproduced above). This biases the adapter's score down. Parse the leading `Answer: X` on the first non-blank line first. Fall back to the heuristics only if that is missing, using the first marker, not the last. Treat "A or B" as unparseable and accept "and" for multi-answer. Add the five cases as tests.
+
+### 非阻断建议 / Non-blocking
+
+- `data/train/fcc_part97_v1.jsonl`（1,362 行，旧导出）在工作树里是未跟踪文件，又没有被 `.gitignore` 排除，很容易被 `git add -A` 带进仓库。请确认它是否该入库；不该入库就加进 `.gitignore`。（加载时会剔除那 5 条，`holdout.py check` 也通过了，所以不影响这次训练。）
+  The untracked 1,362-line export isn't ignored; decide whether it is tracked and gitignore it if not. Load-time filtering and `holdout.py check` still pass.
+- 训练的损失包括了提示词部分（没有只对助手回答算损失），后续可以考虑只对回答部分计算损失。
+  Loss covers the prompt tokens too; consider assistant-only loss later.
+- 评测脚本里的 `CostGuard` 没有接收 `--rate` 参数，用的是默认的 ¥6.8/h。现在没问题，换机型时要记得一起改。
+  The eval `CostGuard` ignores `--rate` (uses the ¥6.8/h default); fine now, update it if the instance type changes.
+- 在无卡模式下运行 `autodl_shutdown_check.sh` 的实测结果，要先记进 `PLAN.md` 才能开 GPU。AutoDL 实例是容器，`shutdown -h now` 在容器里不一定有效。
+  Record the no-GPU shutdown check result in PLAN.md before any GPU run; `shutdown -h now` may not work in a container.
+
