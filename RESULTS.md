@@ -469,8 +469,11 @@ A missing model reply — the 36 unchecked gold seeds, or any record without a s
 
 ### 2. 留出测试集 / Held-out evaluation set
 
-见 `PLAN.md` §15 与 `data/eval/holdout_v1.json`。随机种子 `20261120`，每库约 10%：NCVEC Technician 41/409、General 42/423、Extra 60/599，CRAC 2025 总题库 138/1375，合计 **281** 题。训练导出只能放在 `data/train/`，用 `python scripts/holdout.py check` 检查泄漏。
-See `PLAN.md` §15 and `data/eval/holdout_v1.json`. Seed `20261120`, about 10% per pool (41 / 42 / 60 / 138, total **281**). Training exports belong under `data/train/`; `python scripts/holdout.py check` guards against leaks.
+见 `PLAN.md` §15 与 `data/eval/holdout_v1.json`。随机种子 `20261120`，每库约 10%：NCVEC Technician 41/409、General 42/423、Extra 60/599，CRAC 2025 总题库 138/1375，合计 **281** 题。
+See `PLAN.md` §15 and `data/eval/holdout_v1.json`. Seed `20261120`, about 10% per pool (41 / 42 / 60 / 138, total **281**).
+
+训练只使用开卷且 `verified is True` 的记录，不含 80 条闭卷评测。开卷已核验 1,503 条，去掉 141 条来自留出题的记录后，可训练 **1,362** 条（考试 1,273 + 法规 89）。导出命令不得带 `closed.jsonl`。`python scripts/holdout.py check` 在没有训练文件、或出现闭卷 / 未核验 / 留出 id（含大小写与 `-para` 改写、嵌套 `meta.seed_id` / `parent_ids`）/ 题干重合时返回非 0。
+Training uses open-book `verified is True` records only, not the 80-item closed-book eval. Of 1,503 verified open-book rows, 141 are holdout-derived, leaving **1,362** (1,273 exam + 89 regulation). Do not pass `closed.jsonl` to the export. `check` exits non-zero when the training dir is empty, or when a closed, unverified, holdout-id (including case variants and `-para` rewrites, or nested `meta.seed_id` / `parent_ids`), or stem-overlap record is present.
 
 ### 3. 中文法规小跑（只准备，未跑）/ Chinese regulation pilot (prepared, not run)
 

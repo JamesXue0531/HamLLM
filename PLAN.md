@@ -364,16 +364,25 @@ The corpus is generated from official exam pools. An evaluation on “unseen” 
   About 10% per pool; largest-remainder allocation across strata; shuffle inside each stratum with the seed above. Rebuilding must reproduce the committed id list.
 - 名单：`data/eval/holdout_v1.json`（canonical id 与 `source_id`）。CRAC 只存题号与小节号，官方题干/选项不入库（`data/eval/crac2025_pool_ids.json`）。
   The id list is `data/eval/holdout_v1.json`. CRAC official stems and choices are not stored; only ids and section numbers (`data/eval/crac2025_pool_ids.json`).
-- CRAC 的规范 id 是 `cn-crac-MC1-0172` 这种形式；检查时也会对上试点里的 `cn-cracA-…` / `cn-cracB-…` 以及 `*-flash-open` 这类生成记录后缀。
-  Canonical CRAC ids are `cn-crac-<source_id>`; the checker also matches pilot ids such as `cn-cracA-…` and generated suffixes like `*-flash-open`.
+- CRAC 的规范 id 是 `cn-crac-MC1-0172` 这种形式。检查时会大小写不敏感地匹配，并去掉 `-para`、`-pN`、`*-flash-open` 这类后缀；嵌套字段（如 `meta.seed_id`）和列表（如 `parent_ids`）也会查。另有题干规范化后的精确匹配和 8-gram 重合检查。
+  Canonical CRAC ids are `cn-crac-<source_id>`. The checker is case-insensitive, strips suffixes such as `-para`, `-pN`, and `*-flash-open`, and walks nested / list lineage fields (`meta.seed_id`, `parent_ids`). It also compares normalised stems (exact and 8-gram overlap).
 
-**训练语料规则 Training-corpus rule：** 训练用的 JSONL 只放在 `data/train/`。留出题及其生成记录不得出现在该目录。`data/verified/` 仍保存完整判定结果（含留出题），供复盘，不直接拿去训练。从已判定语料导出时过滤，并跑检查：
-Training JSONL files live only under `data/train/`. Holdout items and records generated from them must not appear there. `data/verified/` keeps the full judged corpus (including holdout items) for review and is not used for training as-is.
+**训练语料规则 Training-corpus rule：** 训练用的 JSONL 只放在 `data/train/`。**只导出开卷且 `verified is True` 的记录。** `closed.jsonl` 的 80 条是闭卷评测集，不得进入训练。留出题及其生成记录（含改写）不得出现在该目录。`data/verified/` 仍保存完整判定结果（含留出题和闭卷），供复盘，不直接拿去训练。
+Training JSONL files live only under `data/train/`. **Export open-book records with `verified is True` only.** The 80 closed-book rows are an eval set and must not be trained on. Holdout items and records generated from them must not appear in `data/train/`. `data/verified/` keeps the full judged corpus for review.
+
+当前 FCC + Part 97 开卷已核验 1,503 条；去掉 141 条来自留出题的已核验记录后，可训练 **1,362** 条（考试 1,273 + 法规 89）。不是去留出题之前的 1,503。
+Verified open-book FCC + Part 97 records: 1,503. After dropping 141 holdout-derived verified rows, **1,362** remain for training (1,273 exam + 89 regulation)—not the pre-holdout 1,503.
+
+从开卷语料导出并检查。没有训练文件或 0 条记录时，`check` 返回非 0（开训前闸门，空集不算通过）：
+Filter the open-book file, then run `check`. With no training files or 0 records, `check` exits non-zero (a vacuous pass is not allowed):
 
 ```
-python scripts/holdout.py filter --from data/verified/fcc_part97/open.jsonl --to data/train/out.jsonl
+python scripts/holdout.py filter --from data/verified/fcc_part97/open.jsonl --to data/train/fcc_part97_v1.jsonl
 python scripts/holdout.py check
 ```
 
-测试：`tests/test_holdout.py` 核对名单可复现、每库约 10%、`data/train/` 无泄漏。
-Tests in `tests/test_holdout.py` check reproducibility, the 10% sizes, and that `data/train/` does not leak.
+CRAC 官方题干只在 gitignore 的 `data/raw/` 里：有该文件就做内容查重，没有则提示「CRAC 内容查重未运行」。
+CRAC official stems live only in gitignored `data/raw/`: the content check runs when that file is present, and otherwise warns that the CRAC content check did not run.
+
+测试：`tests/test_holdout.py` 核对名单可复现、每库约 10%、导出 1,362 条，以及闭卷 / 未核验 / 空目录 / 改写 id / 嵌套来源 / 同题干新 id / 小写 id 都会被拒。
+Tests in `tests/test_holdout.py` check reproducibility, the 10% sizes, the 1,362-row export, and that closed, unverified, empty, rewrite-id, nested-lineage, same-stem, and lowercase-id records are rejected.

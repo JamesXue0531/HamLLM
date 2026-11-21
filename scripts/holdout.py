@@ -5,10 +5,12 @@ items, with a committed random seed, must not appear in training corpus files
 — neither the items themselves nor records generated from them.
 
   python scripts/holdout.py build    # rewrite data/eval/holdout_v1.json
-  python scripts/holdout.py check    # fail if data/train/** leaks holdout items
+  python scripts/holdout.py check    # pre-training gate; fails if empty or leaking
   python scripts/holdout.py filter --from IN.jsonl --to data/train/OUT.jsonl
 
-This script never calls a model API.
+filter keeps only open-book records with verified is True, and drops holdout
+leaks (id and content). Never pass closed.jsonl: the 80 closed-book records
+are an evaluation set. This script never calls a model API.
 """
 from __future__ import annotations
 
@@ -18,20 +20,31 @@ import random
 import re
 import sys
 from collections import defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HOLDOUT_PATH = ROOT / "data/eval/holdout_v1.json"
 CRAC_IDS_PATH = ROOT / "data/eval/crac2025_pool_ids.json"
 NCVEC_SEEDS = ROOT / "data/seeds/fcc_part97.jsonl"
+CRAC_RAW = ROOT / "data/raw/crac-all.txt"
 TRAIN_GLOB = "data/train/**/*.jsonl"
 VERSION = "holdout_v1"
 RANDOM_SEED = 20261120
 FRACTION = 0.10
-# Fields that may name a source exam item or a record generated from one.
-ID_FIELDS = ("id", "seed_id", "source_id", "parent_id", "from_id", "from_seed")
-# fcc-tech-T1A01-flash-open -> fcc-tech-T1A01; cn-cracA-MC1-0172-flash-open similarly.
-GENERATED_SUFFIX = re.compile(r"-(?:flash|v4-pro|v4pro|open|closed|gold)(?:-open|-closed)?$", re.I)
+NGRAM_N = 8
+# Official open-book verified FCC+Part 97 records after dropping holdout items.
+# 1,503 open verified minus 141 holdout-derived verified records.
+EXPECTED_OPEN_TRAIN_COUNT = 1362
+
+# Trailing mode / rewrite suffixes stripped before an id is compared.
+SUFFIX_RE = re.compile(
+    r"-(?:flash|v4-pro|v4pro|v4_pro|open|closed|gold|para|paraphrase|rewrite|rev|p\d+)$",
+    re.I,
+)
+# Field names that carry a record's lineage (seed, parent, …), including lists.
+ID_FIELD_RE = re.compile(r"(id|ids)$", re.I)
+CONTENT_FIELDS = ("question", "stem", "prompt", "source_text", "choices", "options", "answers")
 
 
 def load_jsonl(path: Path) -> list[dict]:
@@ -164,6 +177,9 @@ def build_holdout(random_seed: int = RANDOM_SEED, fraction: float = FRACTION) ->
         ),
         "training_glob": TRAIN_GLOB,
         "canonical_crac_id_prefix": "cn-crac-",
+        "training_rule_zh": "只导出开卷且 verified 为 True 的记录；闭卷评测集不得进入训练。",
+        "training_rule_en": "Export only open-book records with verified is True; never train on the closed-book eval set.",
+        "expected_open_train_count": EXPECTED_OPEN_TRAIN_COUNT,
         "pools": out_pools,
         "ids": [r["id"] for r in all_chosen],
         "source_ids": sorted({r["source_id"] for r in all_chosen}),
@@ -174,59 +190,324 @@ def load_holdout(path: Path = HOLDOUT_PATH) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def normalize_id(value: object) -> str:
+    """Casefold and strip trailing mode/rewrite suffixes (-para, -pN, -flash-open, …)."""
+    s = str(value or "").strip().casefold()
+    if not s:
+        return ""
+    for _ in range(8):
+        nxt = SUFFIX_RE.sub("", s)
+        if nxt == s:
+            break
+        s = nxt
+    return s
+
+
 def holdout_keys(spec: dict | None = None) -> set[str]:
     spec = spec or load_holdout()
-    keys = set(spec.get("ids") or [])
-    keys.update(spec.get("source_ids") or [])
+    raw: set[str] = set(spec.get("ids") or [])
+    raw.update(spec.get("source_ids") or [])
     for pool in (spec.get("pools") or {}).values():
-        keys.update(pool.get("ids") or [])
-        keys.update(pool.get("source_ids") or [])
-    return {str(k) for k in keys if k}
+        raw.update(pool.get("ids") or [])
+        raw.update(pool.get("source_ids") or [])
+    return {normalize_id(k) for k in raw if k}
 
 
-def _strip_generated_suffix(value: str) -> str:
-    prev = value
-    # Drop one or more trailing mode/model suffixes.
-    for _ in range(3):
-        nxt = GENERATED_SUFFIX.sub("", prev)
-        if nxt == prev:
-            break
-        prev = nxt
-    return prev
+def lineage_values(obj: object, in_id_field: bool = False) -> set[str]:
+    """Collect values from every field whose name ends in id/ids, including nested dicts and lists."""
+    found: set[str] = set()
+    if obj is None:
+        return found
+    if isinstance(obj, dict):
+        for key, val in obj.items():
+            name = str(key)
+            is_id = bool(ID_FIELD_RE.search(name))
+            found |= lineage_values(val, in_id_field=is_id)
+        return found
+    if isinstance(obj, (list, tuple, set)):
+        for item in obj:
+            found |= lineage_values(item, in_id_field=in_id_field)
+        return found
+    if in_id_field:
+        s = str(obj).strip()
+        if s:
+            found.add(s)
+    return found
 
 
 def record_identities(rec: dict) -> set[str]:
     keys: set[str] = set()
-
-    def add(val: object) -> None:
-        if val is None:
-            return
-        s = str(val).strip()
-        if not s:
-            return
-        keys.add(s)
-        keys.add(_strip_generated_suffix(s))
-
-    for field in ID_FIELDS:
-        add(rec.get(field))
-    seed = rec.get("seed")
-    if isinstance(seed, dict):
-        keys |= record_identities(seed)
+    for raw in lineage_values(rec):
+        keys.add(raw)
+        keys.add(normalize_id(raw))
     return {k for k in keys if k}
 
 
+def _hyphen_chunks(norm: str) -> set[str]:
+    """All hyphen-delimited slices of a normalised id (equivalent to (^|-)<key>(-|$))."""
+    parts = [p for p in norm.split("-") if p]
+    chunks: set[str] = set()
+    for i in range(len(parts)):
+        acc = parts[i]
+        chunks.add(acc)
+        for j in range(i + 1, len(parts)):
+            acc = acc + "-" + parts[j]
+            chunks.add(acc)
+    return chunks
+
+
 def leak_keys(rec: dict, keys: set[str]) -> set[str]:
-    found = set()
-    idents = record_identities(rec)
-    for ident in idents:
-        if ident in keys:
-            found.add(ident)
+    """Return the holdout keys (already normalised) that this record's lineage matches."""
+    found: set[str] = set()
+    # Match a holdout source_id or canonical id as a hyphen-delimited token anywhere.
+    # Case-insensitive: both sides are casefolded in normalize_id / holdout_keys.
+    for ident in record_identities(rec):
+        norm = normalize_id(ident) or ident.casefold()
+        if not norm:
             continue
-        # cn-cracA-MC1-0172 should match holdout id cn-crac-MC1-0172 / source MC1-0172
-        for k in keys:
-            if ident == k or ident.endswith("-" + k) or ident.startswith(k + "-"):
-                found.add(k)
+        if norm in keys:
+            found.add(norm)
+            continue
+        found.update(chunk for chunk in _hyphen_chunks(norm) if chunk in keys)
     return found
+
+
+def has_lineage(rec: dict) -> bool:
+    return bool(lineage_values(rec))
+
+
+def is_closed_record(rec: dict) -> bool:
+    mode = str(rec.get("mode") or "").strip().casefold()
+    if mode == "closed":
+        return True
+    for ident in list(lineage_values(rec)) + [str(rec.get("id") or "")]:
+        if re.search(r"(^|-)closed($|-)", ident.casefold()):
+            return True
+    return False
+
+
+def is_verified(rec: dict) -> bool:
+    return rec.get("verified") is True
+
+
+# ---------------------------------------------------------------------------
+# Content-level check: normalised official stems / choices vs training questions
+# ---------------------------------------------------------------------------
+
+def normalize_text(text: object) -> str:
+    s = str(text or "").casefold().replace("’", "'").replace("“", '"').replace("”", '"')
+    s = re.sub(r"[^\w\u4e00-\u9fff+./-]+", " ", s, flags=re.UNICODE)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def tokenize(text: object) -> list[str]:
+    tokens: list[str] = []
+    for tok in normalize_text(text).split():
+        parts = re.findall(r"[\u4e00-\u9fff]|[^\u4e00-\u9fff]+", tok)
+        for part in parts:
+            part = part.strip()
+            if not part:
+                continue
+            if re.fullmatch(r"[\u4e00-\u9fff]", part):
+                tokens.append(part)
+            else:
+                tokens.append(part)
+    return tokens
+
+
+def ngrams(tokens: list[str], n: int = NGRAM_N) -> set[tuple[str, ...]]:
+    if len(tokens) < n:
+        return set()
+    return {tuple(tokens[i : i + n]) for i in range(len(tokens) - n + 1)}
+
+
+def parse_ncvec_source_text(text: str) -> tuple[str, list[str]]:
+    stem_parts: list[str] = []
+    choices: list[str] = []
+    mode = None
+    for line in (text or "").splitlines():
+        if line.startswith("Q:"):
+            mode = "stem"
+            stem_parts = [line[2:].strip()]
+        elif re.match(r"^[A-Da-d]\.\s", line):
+            mode = "choice"
+            choices.append(re.sub(r"^[A-Da-d]\.\s*", "", line).strip())
+        elif line.startswith("Correct choice") or line.startswith("Official"):
+            mode = None
+        elif mode == "stem":
+            stem_parts.append(line.strip())
+        elif mode == "choice" and choices:
+            choices[-1] = (choices[-1] + " " + line.strip()).strip()
+    return " ".join(p for p in stem_parts if p), [c for c in choices if c]
+
+
+def parse_crac_raw(raw_path: Path) -> dict[str, tuple[str, list[str]]]:
+    """Map source_id -> (stem, choices). Official stems stay in memory; not written out."""
+    items: dict[str, tuple[str, list[str]]] = {}
+    source_id = ""
+    stem = ""
+    choices: list[str] = []
+    mode = None
+
+    def flush() -> None:
+        nonlocal source_id, stem, choices, mode
+        if source_id:
+            items[source_id] = (stem.strip(), [c for c in choices if c])
+        source_id, stem, choices, mode = "", "", [], None
+
+    if not raw_path.exists():
+        return items
+    for line in raw_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith("[I]"):
+            if source_id:
+                flush()
+            source_id = line[3:].strip()
+            stem, choices, mode = "", [], None
+        elif line.startswith("[Q]"):
+            mode = "stem"
+            stem = line[3:].strip()
+        elif re.match(r"^\[[A-Da-d]\]", line):
+            mode = "choice"
+            choices.append(re.sub(r"^\[[A-Da-d]\]", "", line).strip())
+        elif line.startswith("[") and re.match(r"^\[[A-Z]\]", line):
+            mode = None
+        elif mode == "stem":
+            stem = (stem + " " + line.strip()).strip()
+        elif mode == "choice" and choices:
+            choices[-1] = (choices[-1] + " " + line.strip()).strip()
+    if source_id:
+        flush()
+    return items
+
+
+def _add_text_to_index(index: "ContentIndex", text: str, label: str) -> None:
+    norm = normalize_text(text)
+    if not norm:
+        return
+    index.exact[norm].append(label)
+    for gram in ngrams(tokenize(text)):
+        index.grams[gram].append(label)
+
+
+@dataclass
+class ContentIndex:
+    exact: dict[str, list[str]] = field(default_factory=lambda: defaultdict(list))
+    grams: dict[tuple[str, ...], list[str]] = field(default_factory=lambda: defaultdict(list))
+    warnings: list[str] = field(default_factory=list)
+    n_stems: int = 0
+    crac_ran: bool = False
+
+
+def build_content_index(spec: dict | None = None, crac_raw: Path | None = None) -> ContentIndex:
+    spec = spec or load_holdout()
+    index = ContentIndex()
+    hold_source = {str(s) for s in (spec.get("source_ids") or [])}
+    hold_ids = {str(s) for s in (spec.get("ids") or [])}
+    # NCVEC official stems from committed seeds (public-domain pool text).
+    for seed in load_jsonl(NCVEC_SEEDS):
+        if seed.get("type") != "exam":
+            continue
+        sid = str(seed.get("source_id") or "")
+        if sid not in hold_source and str(seed.get("id") or "") not in hold_ids:
+            continue
+        stem, choices = parse_ncvec_source_text(str(seed.get("source_text") or ""))
+        label = str(seed.get("id") or sid)
+        if stem:
+            _add_text_to_index(index, stem, label)
+            index.n_stems += 1
+        for choice in choices:
+            _add_text_to_index(index, choice, label + ":" + choice[:20])
+        if stem and choices:
+            _add_text_to_index(index, " ".join([stem] + choices), label + ":all")
+    # CRAC official stems live only in the gitignored raw file.
+    raw_path = Path(crac_raw) if crac_raw is not None else CRAC_RAW
+    if raw_path.exists():
+        crac = parse_crac_raw(raw_path)
+        index.crac_ran = True
+        for sid in sorted(hold_source):
+            if sid not in crac:
+                continue
+            stem, choices = crac[sid]
+            label = "cn-crac-" + sid
+            if stem:
+                _add_text_to_index(index, stem, label)
+                index.n_stems += 1
+            for choice in choices:
+                _add_text_to_index(index, choice, label + ":" + choice[:20])
+            if stem and choices:
+                _add_text_to_index(index, " ".join([stem] + choices), label + ":all")
+    else:
+        index.warnings.append(
+            "CRAC 内容查重未运行 / CRAC content check not run "
+            f"({raw_path} absent; official stems are gitignored under data/raw/)"
+        )
+    return index
+
+
+def record_content_texts(rec: dict) -> list[str]:
+    """Question / stem / choice text only — not the generated answer or explanation."""
+    texts: list[str] = []
+
+    def take(val: object) -> None:
+        if val is None:
+            return
+        if isinstance(val, dict):
+            for v in val.values():
+                take(v)
+            return
+        if isinstance(val, (list, tuple)):
+            for v in val:
+                take(v)
+            return
+        s = str(val).strip()
+        if s:
+            texts.append(s)
+
+    for field in CONTENT_FIELDS:
+        if field in rec:
+            take(rec.get(field))
+    return texts
+
+
+def content_leaks(rec: dict, index: ContentIndex) -> list[dict]:
+    hits: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for text in record_content_texts(rec):
+        norm = normalize_text(text)
+        if norm and norm in index.exact:
+            key = ("content_exact", norm)
+            if key not in seen:
+                seen.add(key)
+                hits.append({"reason": "content_exact", "matched": list(dict.fromkeys(index.exact[norm]))[:5]})
+        for gram in ngrams(tokenize(text)):
+            if gram in index.grams:
+                key = ("content_ngram", gram)
+                if key not in seen:
+                    seen.add(key)
+                    hits.append({
+                        "reason": "content_ngram",
+                        "matched": list(dict.fromkeys(index.grams[gram]))[:5],
+                        "ngram": " ".join(gram),
+                    })
+                break
+    return hits
+
+
+# ---------------------------------------------------------------------------
+# Filter and the pre-training check
+# ---------------------------------------------------------------------------
+
+@dataclass
+class CheckResult:
+    files: list[str] = field(default_factory=list)
+    n_records: int = 0
+    issues: list[dict] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    empty: bool = False
+
+    @property
+    def ok(self) -> bool:
+        return (not self.empty) and (not self.issues)
 
 
 def iter_training_files(root: Path = ROOT) -> list[Path]:
@@ -234,28 +515,71 @@ def iter_training_files(root: Path = ROOT) -> list[Path]:
     return [p for p in files if p.is_file() and p.suffix == ".jsonl"]
 
 
-def check_file(path: Path, keys: set[str]) -> list[dict]:
-    leaks = []
+def record_issues(rec: dict, keys: set[str], index: ContentIndex | None, line: int, path: Path) -> list[dict]:
+    issues: list[dict] = []
+    rec_id = rec.get("id")
+    if is_closed_record(rec):
+        issues.append({"file": str(path), "line": line, "id": rec_id, "reason": "closed", "matched": []})
+    if not is_verified(rec):
+        issues.append({"file": str(path), "line": line, "id": rec_id, "reason": "unverified", "matched": []})
+    if not has_lineage(rec):
+        issues.append({"file": str(path), "line": line, "id": rec_id, "reason": "no_lineage", "matched": []})
+    hit = leak_keys(rec, keys)
+    if hit:
+        issues.append({"file": str(path), "line": line, "id": rec_id, "reason": "holdout_id", "matched": sorted(hit)})
+    if index is not None:
+        for leak in content_leaks(rec, index):
+            issues.append({"file": str(path), "line": line, "id": rec_id, **leak})
+    return issues
+
+
+def check_file(path: Path, keys: set[str], index: ContentIndex | None = None) -> list[dict]:
+    issues: list[dict] = []
     for i, rec in enumerate(load_jsonl(path), start=1):
-        hit = leak_keys(rec, keys)
-        if hit:
-            leaks.append({"file": str(path), "line": i, "id": rec.get("id"), "matched": sorted(hit)})
-    return leaks
+        issues.extend(record_issues(rec, keys, index, i, path))
+    return issues
 
 
-def check_training(root: Path = ROOT, spec: dict | None = None) -> list[dict]:
+def run_check(root: Path = ROOT, spec: dict | None = None, crac_raw: Path | None = None) -> CheckResult:
+    """Pre-training gate. Fails when there are no training files or no records."""
+    spec = spec or load_holdout()
     keys = holdout_keys(spec)
-    leaks: list[dict] = []
-    for path in iter_training_files(root):
-        leaks.extend(check_file(path, keys))
-    return leaks
+    index = build_content_index(spec, crac_raw=crac_raw)
+    files = iter_training_files(root)
+    result = CheckResult(files=[str(p) for p in files], warnings=list(index.warnings))
+    if not files:
+        result.empty = True
+        result.warnings.append("没有训练文件 / no training files under data/train/")
+        return result
+    for path in files:
+        rows = load_jsonl(path)
+        result.n_records += len(rows)
+        for i, rec in enumerate(rows, start=1):
+            result.issues.extend(record_issues(rec, keys, index, i, path))
+    if result.n_records == 0:
+        result.empty = True
+        result.warnings.append("训练文件是空的 / training files contain 0 records")
+    return result
 
 
-def filter_records(records: list[dict], keys: set[str] | None = None) -> tuple[list[dict], int]:
-    keys = keys if keys is not None else holdout_keys()
+def check_training(root: Path = ROOT, spec: dict | None = None, crac_raw: Path | None = None) -> list[dict]:
+    """Compatibility wrapper: issue list only (does not treat an empty dir as an issue row)."""
+    return run_check(root, spec, crac_raw=crac_raw).issues
+
+
+def filter_records(
+    records: list[dict],
+    keys: set[str] | None = None,
+    index: ContentIndex | None = None,
+    spec: dict | None = None,
+) -> tuple[list[dict], int]:
+    """Keep only open-book, verified records that do not leak holdout ids or content."""
+    keys = keys if keys is not None else holdout_keys(spec)
+    if index is None:
+        index = build_content_index(spec)
     kept, dropped = [], 0
     for rec in records:
-        if leak_keys(rec, keys):
+        if is_closed_record(rec) or not is_verified(rec) or leak_keys(rec, keys) or content_leaks(rec, index):
             dropped += 1
         else:
             kept.append(rec)
@@ -266,7 +590,6 @@ def extract_crac_ids_from_raw(raw_path: Path) -> list[dict]:
     """IDs and section numbers only; never stores stems or choices."""
     items = []
     section = ""
-    prefix = ""
     for line in raw_path.read_text(encoding="utf-8", errors="replace").splitlines():
         if line.startswith("[P]"):
             section = line[3:].strip()
@@ -282,7 +605,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("cmd", choices=("build", "check", "filter", "write-crac-ids"))
     parser.add_argument("--from", dest="src", action="append", default=[], help="jsonl to filter (repeatable)")
     parser.add_argument("--to", dest="dst", help="output jsonl for filter")
-    parser.add_argument("--raw", help="gitignored CRAC 总题库 text, used only by write-crac-ids")
+    parser.add_argument("--raw", help="gitignored CRAC 总题库 text (write-crac-ids / content check)")
     args = parser.parse_args(argv)
 
     if args.cmd == "write-crac-ids":
@@ -305,18 +628,35 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "check":
-        leaks = check_training()
-        print(json.dumps({"training_files": [str(p) for p in iter_training_files()], "leaks": len(leaks), "examples": leaks[:20]}, ensure_ascii=False, indent=2))
-        return 1 if leaks else 0
+        raw = Path(args.raw) if args.raw else None
+        result = run_check(crac_raw=raw)
+        payload = {
+            "ok": result.ok,
+            "empty": result.empty,
+            "training_files": result.files,
+            "n_records": result.n_records,
+            "issues": len(result.issues),
+            "examples": result.issues[:20],
+            "warnings": result.warnings,
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0 if result.ok else 1
 
     if not args.src or not args.dst:
         print("filter requires --from and --to", file=sys.stderr)
         return 2
     keys = holdout_keys()
+    index = build_content_index()
     kept: list[dict] = []
     dropped = 0
+    skipped_closed = 0
     for src in args.src:
-        recs, n_drop = filter_records(load_jsonl(Path(src)), keys)
+        path = Path(src)
+        if path.name == "closed.jsonl" or "closed.jsonl" in path.parts:
+            print(f"skipping closed-book eval file (not for training): {path}", file=sys.stderr)
+            skipped_closed += 1
+            continue
+        recs, n_drop = filter_records(load_jsonl(path), keys, index=index)
         kept.extend(recs)
         dropped += n_drop
     dst = Path(args.dst)
@@ -324,7 +664,12 @@ def main(argv: list[str] | None = None) -> int:
     with dst.open("w", encoding="utf-8") as f:
         for rec in kept:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    print(json.dumps({"wrote": str(dst), "kept": len(kept), "dropped": dropped}))
+    print(json.dumps({
+        "wrote": str(dst),
+        "kept": len(kept),
+        "dropped": dropped,
+        "skipped_closed_files": skipped_closed,
+    }))
     return 0
 
 
