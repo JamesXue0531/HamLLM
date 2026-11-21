@@ -386,3 +386,42 @@ CRAC official stems live only in gitignored `data/raw/`: the content check runs 
 
 测试：`tests/test_holdout.py` 核对名单可复现、每库约 10%、导出 1,362 条，以及闭卷 / 未核验 / 空目录 / 改写 id / 嵌套来源 / 同题干新 id / 小写 id 都会被拒。
 Tests in `tests/test_holdout.py` check reproducibility, the 10% sizes, the 1,362-row export, and that closed, unverified, empty, rewrite-id, nested-lineage, same-stem, and lowercase-id records are rejected.
+
+## 16. 第一次 LoRA 试训 / First LoRA trial
+
+**目的 Purpose：** 在已固定的 281 题留出集上，用开卷已核验、且不包含留出题的训练语料（1,362 条，见 §15）微调 Qwen3 8B，比较基座与 adapter 的正确率。本仓库只提交训练与评测脚本，不提交权重。不在本机花 GPU 或 API 费用。
+Run a first Qwen3 8B LoRA trial on the 1,362 filtered open-book records from §15, and evaluate on the fixed 281-item holdout. This repo commits scripts only, not weights. No GPU or API spend in this change.
+
+**训练设置 Training setup：** Qwen3-8B，bf16，LoRA r=16、α=16，目标模块 q/k/v/o/gate/up/down，序列长度 2048，packing，2–3 个 epoch，`enable_thinking=false`。推荐 Unsloth 官方镜像 `unsloth/unsloth`（CUDA 12.8）。AutoDL 上使用 `/root/miniconda3/bin/python3`、torch 2.8.0+cu128，数据盘 `/root/autodl-tmp`。
+Qwen3-8B, bf16, LoRA r=16, alpha=16, targets q/k/v/o/gate/up/down, seq 2048, packing, 2–3 epochs, thinking off. Prefer the official `unsloth/unsloth` image (CUDA 12.8). On AutoDL: `/root/miniconda3/bin/python3`, torch 2.8.0+cu128, data disk `/root/autodl-tmp`.
+
+**三条硬闸门 Three hard guards（`scripts/lora_guards.py`，训练脚本开训前必须全部通过）：**
+
+1. **训练数据路径。** 只读取 `data/train/` 下的 JSONL。任何其他路径、`closed.jsonl`、或文件名含 holdout / eval 的文件都会导致非 0 退出。
+   Training reads JSONL only from `data/train/`. Any other path, a closed-book file, or a holdout/eval file aborts.
+2. **留出集检查。** 开训前必须先跑 `holdout.py check`；检查失败（空目录、闭卷/未核验记录、id 或题干泄漏）则中止，不得开始加载模型。
+   `holdout.py check` must pass before training; a non-zero check aborts and the model is not loaded.
+3. **费用闸门。** 按实例开机时间（`--start-time` 或环境变量 `LORA_INSTANCE_START`，ISO-8601 或 epoch；不得默认为进程启动时间）以 **¥6.8/小时** 计墙钟费用。在到达 **¥60** 硬顶之前留出安全余量（默认 ¥3.4，约 30 分钟）保存 adapter，并执行关机（默认 `shutdown -h now`，可用 `LORA_POWEROFF_CMD` 或 `--poweroff-cmd` 改成 AutoDL 等效命令）。另有硬性 `--max-hours`（默认 8 小时）和 `--max-steps`。
+   Wall-clock cost at **¥6.8/h** from instance start (`--start-time` / `LORA_INSTANCE_START`). Save the adapter and power off **before** the **¥60** cap, with a safety margin (default ¥3.4 ≈ 30 min). Also a hard max-hours (default 8 h) and max-steps cap. Power-off is configurable (`LORA_POWEROFF_CMD`).
+
+```
+# 先导出并检查训练语料（见 §15），再在 AutoDL 上开训
+python scripts/holdout.py filter --from data/verified/fcc_part97/open.jsonl --to data/train/fcc_part97_v1.jsonl
+python scripts/holdout.py check
+# 开机时间必须是实例启动时刻，不是这条命令的启动时刻
+python scripts/lora_train.py --start-time "$INSTANCE_START" --out /root/autodl-tmp/lora_qwen3_8b
+# 只跑闸门、不加载模型（本地单测与预检）
+python scripts/lora_train.py --start-time 2026-11-20T00:00:00Z --dry-run --no-poweroff
+```
+
+**评测 Eval（`scripts/lora_eval.py`）：** 只在同一份 281 题留出集上比较基座与 adapter；解码参数必须前后相同（温度 0，`enable_thinking=false`）。**必须分别报告四个题库的基座准确率与 adapter 准确率**，不得只给一个总分：Technician 41、General 42、Extra 60、CRAC 138。总分可以附加，不能代替分库数字。输出必须注明：**CRAC 是中文题库，本次训练语料只有英文**；CRAC 准确率只作迁移对照，不能当成中文训练效果。
+Evaluate base vs adapter on the same 281 holdout items, with identical decoding (temperature 0, thinking off). **Report base and adapter accuracy separately for each of the four pools** (Technician 41, General 42, Extra 60, CRAC 138). An overall score may be shown in addition, never alone. The report must note that **CRAC is Chinese and training is English-only**.
+
+CRAC 题干与官方答案键 `[T]` 只从 gitignore 的 `data/raw/` 读取（有文件才评分；没有则警告「CRAC 题干未加载」）。
+CRAC stems and official `[T]` keys are read from gitignored `data/raw/` when present.
+
+**测试 Tests（无 GPU）：** `tests/test_lora_guards.py` 覆盖上述三条闸门，以及评测输出中四个题库的分库准确率与中英说明均存在。
+`tests/test_lora_guards.py` covers the three guards and asserts that per-pool base/adapter output (and the CRAC language note) is present.
+
+**范围外 Out of scope：** CPT、DPO、多卡、发布权重。本次脚本不自动上传 adapter。
+CPT, DPO, multi-GPU, and publishing weights are out of scope.

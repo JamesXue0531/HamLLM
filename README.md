@@ -40,3 +40,9 @@ The API key is read only from `DEEPSEEK_API_KEY`. Never commit it, log it, or wr
 - `tests/` — 自动化测试 / automated tests
 - `data/seeds/` — 200 条种子 / 200 seeds
 - `data/verified/` — 核验后的 JSONL（小文件） / verified JSONL (small files)
+
+## 第一次 LoRA 试训 / First LoRA trial
+
+脚本在 `scripts/lora_train.py`、`scripts/lora_eval.py`、`scripts/lora_guards.py`。完整规则见 `PLAN.md` §16。训练只读 `data/train/`；开训前必须 `python scripts/holdout.py check` 通过；按实例开机时间以 ¥6.8/小时计费，在 ¥60 硬顶前保存 adapter 并关机。评测必须在同一 281 题留出集、同一解码设置下，分别给出 Technician / General / Extra / CRAC 的基座与 adapter 准确率（不得只报总分）。**CRAC 是中文题库，本次训练只有英文语料。** 单元测试：`pytest tests/test_lora_guards.py`（无 GPU、不联网）。
+
+Scripts: `scripts/lora_train.py`, `scripts/lora_eval.py`, `scripts/lora_guards.py`. Full rules in `PLAN.md` §16. Training reads only `data/train/`; `holdout.py check` must pass first; cost is ¥6.8/h from instance start, with a save-and-power-off before the ¥60 cap. Eval reports base vs adapter accuracy **per pool** on the same 281 items and decoding. CRAC is Chinese; training is English-only. Tests: `pytest tests/test_lora_guards.py` (no GPU, no network).
