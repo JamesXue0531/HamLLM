@@ -505,3 +505,34 @@ The merged FCC data is unaffected. Do not run the Chinese corpus until 1-4 pass 
 - 测试工程师用修好后的 `check` 在真实导出文件上跑通（非空、0 泄漏）。
 - GPU 与中文小跑两笔花费由 James 本人批准。
 
+
+---
+
+## 第 9 轮（新分支第 2 轮）/ Round 9 (round 2 of this branch) — `fix/pre-chinese` `8fd9cae..46acfff`（2026-11-20，America/New_York）
+
+**结论 Verdict：通过 / Approved**
+
+| 项目 Criterion | 分数 Score |
+|---|---|
+| 正确性 Correctness | 9 |
+| 边界与错误处理 Edge cases & error handling | 8 |
+| 安全 Security | 9 |
+| 可读性与命名 Readability & naming | 8 |
+| 测试覆盖 Test coverage | 8 |
+| 性能 Performance | 8 |
+
+干净 checkout 331 通过、4 跳过、2 预期失败；放上原始数据后 335 通过、2 预期失败。第 8 轮 7 条全部修好并实测：
+Clean checkout 331 passed / 4 skipped / 2 xfailed; with raw data 335 passed / 2 xfailed. All 7 round-8 items fixed and verified:
+
+- 空训练目录 `check` 退出码 1；`closed.jsonl` 作为输入被整文件跳过（导出 0 条）。Empty `data/train/` exits 1; `closed.jsonl` input is skipped whole.
+- 真实导出：`open.jsonl` → 1,362 条，`check` 0 问题、全部 `verified is True`、CRAC 内容查重已运行。Real export: 1,362 rows, 0 issues, all verified, CRAC content check ran.
+- 探测 12 例：小写 id、`cn-cracA-…-para`、未知后缀 `-aug7`、`meta.seed_id`、`parent_ids`、同题干新 id、轻改题干、`mode=closed`、`verified="true"` 全部被拦；干净记录通过。Probes: lowercase id, `-para`, unknown `-aug7`, nested/list lineage, copied or lightly edited stem, closed mode and string `verified` are all rejected; a clean record passes.
+
+### 建议（不阻塞）/ Suggestions (non-blocking)
+1. `scripts/holdout.py:47` 内容查重只看题干类字段：留出题题干若被原样写进别的记录的 `explanation`/`answer`，或 id 写在 `source` 这类自由文本里，不会报。训练前可把 `explanation`、`answer` 也纳入 n-gram 检查。
+   Content check covers question-like fields only; a holdout stem quoted in another record's `explanation`/`answer`, or an id in free-text `source`, is not flagged. Consider adding `explanation`/`answer` to the n-gram scan.
+2. `scripts/holdout.py:306-314` 中文按单字切词，8 个字的片段很短，跑中文语料时容易误报。中文导出前请先在真实中文记录上校准 n（比如 12–15 字）。另外 311–314 行两个分支相同，可以合并。
+   Chinese is tokenised per character, so 8-char grams are short and may over-flag; calibrate n on real Chinese records before the Chinese export. Lines 311–314 have identical branches.
+
+下一步：测试工程师在真实导出文件上复查；开 GPU 与花费需 James 本人批准。
+Next: tester re-checks the real export; GPU and spending need James's own approval.
