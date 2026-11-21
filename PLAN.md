@@ -343,3 +343,37 @@ Running the three class files without dedup (~3,108 exam items) would about doub
 
 **建议 Suggested ask：** 批准后在非高峰窗口跑，硬顶 **¥12**，工作预算按 **约 ¥7** 掌握（覆盖基准与轻度重试，仍低于偏高情形）。预留下限建议仍为 ¥0.5。在此之前不要调用 API。
 **Suggested ask:** After approval, run off-peak with a hard cap of **¥12** and a working budget of **about ¥7** (covers mid plus light retries, and is still below the high case). Keep a ¥0.5 reserve. Do not call the API before that approval.
+
+## 15. 留出测试集（LoRA 评测）/ Held-out evaluation set (for LoRA)
+
+**目的 Purpose：** 语料是从官方考试题库生成的。如果拿「模型没见过的题」做评测，却把同一题或其改写放进了训练集，结果不能算数。代码评审在第 7 轮要求：训练前先把留出测试题定下来、固定随机种子写进仓库，而且这些题和它们的改写都不能出现在训练语料里。
+The corpus is generated from official exam pools. An evaluation on “unseen” items is invalid if those items, or rewrites of them, were in the training set. The round-7 review requires a fixed held-out set, with a committed random seed, before LoRA training.
+
+**固定方案 Fixed split（`holdout_v1`，2026-11-20 America/New_York）：**
+
+| 题库 Pool | 全库 n | 留出 Holdout | 分层 Stratum |
+| --- | ---: | ---: | --- |
+| NCVEC Technician 2026–2030 | 409 | **41**（10.0%） | subelement（T1A, T1B, …） |
+| NCVEC General 2023–2027 | 423 | **42**（9.9%） | subelement（G1A, …） |
+| NCVEC Extra 2024–2028 | 599 | **60**（10.0%） | subelement（E1A, …） |
+| CRAC《2025 年版》总题库不重复题 | 1,375 | **138**（10.0%） | 官方两级小节（如 4.4） |
+| **合计 Total** | **2,806** | **281** | |
+
+- 随机种子 / random seed：`20261120`（写在 `data/eval/holdout_v1.json`）。
+- 每库约 10%，按层做最大余数法（Hamilton）分配，层内用上述种子洗牌后取前 n 条。同一方案重跑必须得到同一份名单。
+  About 10% per pool; largest-remainder allocation across strata; shuffle inside each stratum with the seed above. Rebuilding must reproduce the committed id list.
+- 名单：`data/eval/holdout_v1.json`（canonical id 与 `source_id`）。CRAC 只存题号与小节号，官方题干/选项不入库（`data/eval/crac2025_pool_ids.json`）。
+  The id list is `data/eval/holdout_v1.json`. CRAC official stems and choices are not stored; only ids and section numbers (`data/eval/crac2025_pool_ids.json`).
+- CRAC 的规范 id 是 `cn-crac-MC1-0172` 这种形式；检查时也会对上试点里的 `cn-cracA-…` / `cn-cracB-…` 以及 `*-flash-open` 这类生成记录后缀。
+  Canonical CRAC ids are `cn-crac-<source_id>`; the checker also matches pilot ids such as `cn-cracA-…` and generated suffixes like `*-flash-open`.
+
+**训练语料规则 Training-corpus rule：** 训练用的 JSONL 只放在 `data/train/`。留出题及其生成记录不得出现在该目录。`data/verified/` 仍保存完整判定结果（含留出题），供复盘，不直接拿去训练。从已判定语料导出时过滤，并跑检查：
+Training JSONL files live only under `data/train/`. Holdout items and records generated from them must not appear there. `data/verified/` keeps the full judged corpus (including holdout items) for review and is not used for training as-is.
+
+```
+python scripts/holdout.py filter --from data/verified/fcc_part97/open.jsonl --to data/train/out.jsonl
+python scripts/holdout.py check
+```
+
+测试：`tests/test_holdout.py` 核对名单可复现、每库约 10%、`data/train/` 无泄漏。
+Tests in `tests/test_holdout.py` check reproducibility, the 10% sizes, and that `data/train/` does not leak.

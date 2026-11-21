@@ -438,3 +438,54 @@ Tests: 313 passed, 2 xfailed. New `test_regulation_r7.py` (9); `test_model_contr
 - 第 1、2 轮的中国法规记录（miit67）还没用模型检查重判；下次重判时会变为 unsure，直到跑过模型。Round-1/2 Chinese regulation records were not rescored; without model responses they would become unsure.
 - 正确的同义改写如果规则覆盖率不够（`Keeping a log is optional`）只能到 unsure，模型无法把它提为 pass。Correct synonyms with low rule coverage stay unsure; the model can only lower a verdict.
 - 旧的 `rescore_round5.py` / `rescore_round5b.py` 现在没有模型客户端，重跑会把法规题记为 unsure，只作历史记录保留。Old rescore scripts have no model client and are kept for history only.
+
+## 跑中文语料之前 / Before the Chinese corpus（2026-11-20，America/New_York）
+
+第 7 轮评审要求在跑中文语料之前先做完三件事：查清 probe_r5 金标准重放「54 条对不上」的原因并加上 `PROMPT_VERSION`；没有模型回复的记录一律 unsure；为以后的 LoRA 定下留出测试集。本段只做离线工作，没有调用 DeepSeek，没有花钱。
+Round-7 review required three things before the Chinese corpus run: explain the 54 gold-replay mismatches and version the prompt cache key; keep unchecked records unsure; and fix a held-out eval set for later LoRA. Offline only; no DeepSeek calls and no spend.
+
+### 1. 金标准重放「54 条对不上」/ The 54 gold-replay mismatches
+
+在当前仓库（`PROMPT_VERSION = r7-1`）里，用与保存时相同的方式构造提示词：
+
+`prompt_key(SYSTEM_PROMPT, build_prompt(official_regulation_text(seed), gold_answer, ""))`
+
+54 条已保存的金标准回复（`data/verified/fcc_part97/model_calibration_r7/responses.jsonl` 中 `tag` 为 `gold-…`）哈希全部对得上。用 `ReplayClient` 重放：54 条 verified pass，36 条没有保存回复的是 unsure（`ReplayMiss`），**没有一条被误判 fail**。
+Against the committed r7-1 prompt, all 54 saved gold replies hash-match. Replay: 54 verified, 36 with no saved reply stay unsure; none are false-failed.
+
+原先以为是「提示词和保存时不一致」。实际原因是：测试工程师的 `/workspace/probe_r5_regulation.py` 写死了 `ROOT=/tmp/wt-r6`，并且**没有安装 `ReplayClient`**。第 7 轮之后，法规题若没有模型客户端，一律判 unsure。把该脚本原样跑一遍，90 条金标准都会变成未核验；其中 36 条确实没有模型回复，另外 54 条其实已经有「不矛盾」的保存回复，只要按保存时的提示词去重放就能通过。
+The suspected prompt-hash drift was a misdiagnosis. The tester’s `/workspace/probe_r5_regulation.py` hard-codes `ROOT=/tmp/wt-r6` and does not install a `ReplayClient`. After round 7, a regulation item with no model client is always unsure, so a raw run of that script leaves all 90 gold seeds unverified. The 36 really have no saved reply; the other 54 already have saved “no contradiction” replies and pass when replayed with the same prompt used at save time.
+
+即便如此，原先的缓存键只对完整提示词字符串做哈希，没有把版本号算进去。这次做了两处硬化：
+The cache key was still only a hash of the raw prompt strings. Two hardenings:
+
+- `scripts/model_contradiction.py` 的 `PROMPT_VERSION`（现为 `r7-1`）写入缓存键；保存的回复里本来就有 `prompt_version` 字段。
+  `PROMPT_VERSION` (currently `r7-1`) is now part of the cache key; saved rows already store `prompt_version`.
+- 第 7 轮保存的 295 条回复用的是当时未带版本号的旧哈希。`ReplayClient` 在当前版本仍为 `r7-1` 时接受这些旧键，所以旧记录仍可重放。以后改 `SYSTEM_PROMPT` 或 `build_prompt`，必须提升 `PROMPT_VERSION`；版本一变，旧回复不再使用（只能 unsure，不会误判 fail 或 verified）。
+  The 295 r7 rows used the unversioned hash. `ReplayClient` still accepts those keys while the version stays `r7-1`. Any later prompt change must bump `PROMPT_VERSION`; old replies then miss (unsure, never verified or fail).
+
+没有模型回复（包括那 36 条未跑的金标准、以及任何找不到保存回复的记录）一律 unsure，既不会核验通过，也不会判 fail。已加测试。
+A missing model reply — the 36 unchecked gold seeds, or any record without a saved reply — is unsure, never verified and never fail. Tested.
+
+### 2. 留出测试集 / Held-out evaluation set
+
+见 `PLAN.md` §15 与 `data/eval/holdout_v1.json`。随机种子 `20261120`，每库约 10%：NCVEC Technician 41/409、General 42/423、Extra 60/599，CRAC 2025 总题库 138/1375，合计 **281** 题。训练导出只能放在 `data/train/`，用 `python scripts/holdout.py check` 检查泄漏。
+See `PLAN.md` §15 and `data/eval/holdout_v1.json`. Seed `20261120`, about 10% per pool (41 / 42 / 60 / 138, total **281**). Training exports belong under `data/train/`; `python scripts/holdout.py check` guards against leaks.
+
+### 3. 中文法规小跑（只准备，未跑）/ Chinese regulation pilot (prepared, not run)
+
+**题目：** 试点种子里已有的 10 条 miit67 法规种子（`cn-miit67-miit67-effective`、`supervisor`、`class-a`、`class-b`、`class-c`、`exam-fee`、`b-c-eligibility`、`definition`、`repeater`、`special-power`）。这些是真实条文的短金标准，不是考试题改写。建议同时检查：10 条原文金标准自检，加上已有的 10 条开卷、4 条闭卷生成答案（`data/verified/round2/`），共 **24** 次模型矛盾检查。不重新生成讲解。人工复核后再考虑全量中文语料。
+**Items:** the 10 existing miit67 regulation seeds in the pilot set. Suggested checks: 10 verbatim gold self-checks plus the existing 10 open-book and 4 closed-book generated answers in `data/verified/round2/`, **24** contradiction-check calls. No new generation. Manual review before any full Chinese corpus run.
+
+**费用估算（未调用 API）/ Cost estimate (no API call）：** 按现有非高峰标价，deepseek-v4-pro $0.66 / $1.98 每百万输入/输出 token，汇率 ¥7.15/$。系统提示为英文、正文为中文，按 3.5 英文字符/token、0.7 token/汉字估算。24 次调用合计约 **13,128** 输入 token。
+
+| 方案 Case | 输出 Output | USD | CNY |
+| --- | ---: | ---: | ---: |
+| 典型 Typical（按第 7 轮平均约 21 个输出 token） | 504 | $0.0097 | **¥0.069** |
+| 上限 Cap（每次 `max_tokens` 200） | 4,800 | $0.0182 | **¥0.130** |
+
+若误用 deepseek-flash 做同样 24 次检查，典型费用约 ¥0.016，更不是生成新讲解的费用。全量中文语料（预算 ¥7、上限 ¥12）是另一次申请，不包含在这次小跑里。
+The same 24 checks on deepseek-flash would be about ¥0.016 typical; that is not a generation cost. The full Chinese corpus (budget ¥7, cap ¥12) is a separate ask.
+
+**建议询价 / Suggested ask：** 批准后在非高峰、非思考模式下跑这 24 次检查，工作预算 **¥0.20**，硬顶 **¥1.00**。在此之前不要调用 API。
+After approval, run these 24 checks off-peak with thinking disabled, working budget **¥0.20**, hard cap **¥1.00**. Do not call the API before that approval.
