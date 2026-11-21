@@ -13,3 +13,9 @@ data/raw/
 data/verified/fcc_part97/raw_generations.jsonl
 data/verified/fcc_part97/raw_judges.jsonl
 data/verified/fcc_part97/partial*.jsonl
+
+# LoRA runs: adapters, checkpoints, logs, eval outputs (round 10 #9)
+data/train_runs/
+# reports/RESULTS.md stays tracked; LoRA eval outputs do not
+reports/lora_*
+.venv

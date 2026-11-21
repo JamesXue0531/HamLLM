@@ -1,32 +1,43 @@
-"""Qwen3 8B bf16 LoRA trial trainer (Unsloth / TRL).
+"""Qwen3 8B bf16 LoRA trial trainer (Unsloth on GPU; plain PEFT for the CPU smoke test).
 
 Hard rules (代码评审):
 - Read training JSONL only from data/train/ (any other path, closed-book
   file, or holdout file aborts).
 - Run ``holdout.py check`` first; a failure aborts.
-- Wall-clock cost guard at ¥6.8/h from --start-time / LORA_INSTANCE_START.
-  Save the adapter and power off (shutdown -h now, or LORA_POWEROFF_CMD)
-  before the ¥60 cap, with a safety margin. Also a hard max-steps / max-hours.
+- Records are rendered with the shared format in ``lora_format.py``
+  (lettered choices, ``Answer: X`` first) — the same one eval uses.
+- Schedule = ``num_train_epochs``; ``SFTConfig.max_steps`` stays -1. A hard
+  step cap of 2 × the expected steps (computed from the real dataset: rows,
+  or packed rows with --packing) is enforced by the guard callback only, and
+  training refuses to start if the trainer plans more steps than that cap
+  (round 10 #1).
+- Packing is off by default: without flash-attention, TRL packing lets
+  examples attend to each other (TRL warns about cross-contamination).
+- Wall-clock cost guard at ¥6.8/h from a timezone-aware --start-time; the
+  cap can never exceed ¥60. Save and power off before the cap.
+- The whole run (model download/load, trainer init, training) is inside
+  try/finally: the adapter is saved if a model exists, and the machine is
+  powered off on exit when --poweroff-on-exit is yes (auto = yes on AutoDL).
+  For a session that also runs eval, use scripts/lora_pipeline.py, which
+  arms an independent watchdog first and powers off after eval.
 
-On AutoDL: /root/miniconda3/bin/python3, torch 2.8.0+cu128, data at
-/root/autodl-tmp. Prefer the official unsloth/unsloth image.
-
-This file does not import torch or unsloth at module level, so guards can
-be unit-tested without a GPU. The train() body is only reached when the
-guards pass.
+Heavy imports (torch / transformers / trl / peft / unsloth) happen only after
+the guards pass, so the guards are unit-testable without them.
 """
 from __future__ import annotations
 
 import argparse
+import dataclasses
+import inspect
 import json
 import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import holdout  # noqa: E402
+import lora_format  # noqa: E402
 from lora_guards import (  # noqa: E402
-    DEFAULT_MAX_HOURS,
-    DEFAULT_MAX_STEPS,
     HARD_CAP_CNY,
     RATE_CNY_PER_HOUR,
     ROOT,
@@ -34,31 +45,39 @@ from lora_guards import (  # noqa: E402
     START_ENV,
     CostGuard,
     TrainDataError,
-    HoldoutCheckError,
     assert_train_path,
+    expected_steps,
     halt_training,
+    is_autodl,
     list_train_files,
+    packed_sequences,
     parse_start_time,
     require_holdout_clean,
+    step_cap,
 )
 
 BASE_MODEL = "Qwen/Qwen3-8B"
+SMOKE_MODEL = "trl-internal-testing/tiny-Qwen3ForCausalLM"
 MAX_SEQ = 2048
 LORA_R = 16
 LORA_ALPHA = 16
 TARGET_MODULES = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
 DEFAULT_EPOCHS = 2
+MAX_EPOCHS = 3
+PER_DEVICE_BATCH = 8
+GRAD_ACCUM = 2
 DEFAULT_OUT = "data/train_runs/lora_qwen3_8b"
-SYSTEM_PROMPT = (
-    "You are a careful amateur-radio tutor. Answer the question, then explain "
-    "briefly. Do not invent regulation numbers or values."
-)
+SEED = 20261120
 
 
-def load_train_records(paths: list[Path]) -> list[dict]:
+# ---------------------------------------------------------------------------
+# Data
+# ---------------------------------------------------------------------------
+
+def load_train_records(paths: list[Path], root: Path = ROOT) -> list[dict]:
     rows = []
     for path in paths:
-        assert_train_path(path)
+        assert_train_path(path, root)
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 rows.append(json.loads(line))
@@ -67,138 +86,318 @@ def load_train_records(paths: list[Path]) -> list[dict]:
     return rows
 
 
-def record_to_messages(rec: dict) -> list[dict]:
-    question = (rec.get("question") or rec.get("stem") or "").strip()
-    answer = (rec.get("answer") or "").strip()
-    expl = (rec.get("explanation") or "").strip()
-    assistant = answer if not expl else f"{answer}\n\n{expl}"
-    return [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": question},
-        {"role": "assistant", "content": assistant},
-    ]
+def load_seeds() -> dict[str, dict]:
+    return {s["id"]: s for s in holdout.load_jsonl(holdout.NCVEC_SEEDS)}
 
 
-def prepare(root: Path, start_time: str | None, args) -> tuple[list[dict], CostGuard, list[Path]]:
-    """Run every pre-train guard. Call this from tests with a fake start time."""
-    require_holdout_clean(root)
-    files = list_train_files(root)
-    records = load_train_records(files)
+def build_examples(records: list[dict], seeds: dict[str, dict]) -> tuple[list[list[dict]], dict]:
+    """Shared-format messages for every record; drop prompts whose added
+    official choices overlap holdout text. Raises if any record cannot be
+    formatted (no silent letter guessing)."""
+    index = holdout.build_content_index()
+    keys = holdout.holdout_keys()
+    examples, dropped, errors = [], [], []
+    for rec in records:
+        if holdout.leak_keys({"seed_id": rec.get("seed_id")}, keys):
+            raise TrainDataError(f"{rec.get('id')}: seed is a holdout item")
+        try:
+            msgs = lora_format.record_to_messages(rec, seeds)
+        except lora_format.FormatError as exc:
+            errors.append(str(exc))
+            continue
+        if holdout.content_leaks({"prompt": msgs[1]["content"]}, index):
+            dropped.append(rec.get("id"))
+            continue
+        examples.append(msgs)
+    if errors:
+        raise TrainDataError(f"{len(errors)} records could not be formatted: {errors[:3]}")
+    if not examples:
+        raise TrainDataError("no training examples after formatting")
+    stats = {
+        "n_records": len(records),
+        "n_examples": len(examples),
+        "n_mc": sum(1 for m in examples if m[-1]["content"].startswith("Answer: ")),
+        "dropped_choice_overlap_with_holdout": dropped,
+    }
+    return examples, stats
+
+
+# ---------------------------------------------------------------------------
+# Version-robust TRL arguments (round 10 #8)
+# ---------------------------------------------------------------------------
+
+def sft_config_kwargs(config_fields: set[str], *, out: Path, epochs: float, lr: float,
+                      on_cpu: bool, max_seq: int = MAX_SEQ, packing: bool = False,
+                      per_device_batch: int = PER_DEVICE_BATCH, grad_accum: int = GRAD_ACCUM) -> dict:
+    """Arguments for ``SFTConfig`` using the field names this TRL has.
+
+    ``max_steps`` is always -1 so ``num_train_epochs`` sets the schedule.
+    """
+    kw = dict(
+        output_dir=str(out / "trainer"),
+        num_train_epochs=float(epochs),
+        max_steps=-1,
+        per_device_train_batch_size=per_device_batch,
+        gradient_accumulation_steps=grad_accum,
+        learning_rate=lr,
+        logging_steps=1 if on_cpu else 5,
+        save_strategy="epoch",
+        save_total_limit=2,
+        bf16=not on_cpu,
+        seed=SEED,
+        report_to="none",
+        packing=packing,
+        dataset_text_field="text",
+    )
+    if "max_length" in config_fields:
+        kw["max_length"] = max_seq
+    elif "max_seq_length" in config_fields:  # TRL < 0.20
+        kw["max_seq_length"] = max_seq
+    else:
+        raise RuntimeError("SFTConfig has neither max_length nor max_seq_length")
+    if on_cpu:
+        if "use_cpu" in config_fields:
+            kw["use_cpu"] = True
+        kw["save_strategy"] = "no"
+    missing = [k for k in kw if k not in config_fields]
+    if missing:
+        raise RuntimeError(f"SFTConfig does not accept {missing}; check the pinned TRL version")
+    return kw
+
+
+def trainer_tokenizer_kwarg(trainer_params: set[str], tokenizer) -> dict:
+    if "processing_class" in trainer_params:
+        return {"processing_class": tokenizer}
+    if "tokenizer" in trainer_params:  # TRL < 0.12
+        return {"tokenizer": tokenizer}
+    raise RuntimeError("SFTTrainer accepts neither processing_class nor tokenizer")
+
+
+def make_guard_callback(base_cls, guard: CostGuard, save_fn, hard_step_cap: int):
+    """A ``transformers.TrainerCallback`` subclass (base passed in for testing)."""
+
+    class GuardCallback(base_cls):
+        planned_steps: int | None = None
+
+        def on_train_begin(self, args_, state, control, **kwargs):
+            self.planned_steps = int(state.max_steps)
+            if state.max_steps > hard_step_cap:
+                guard.stopped_reason = (
+                    f"planned {state.max_steps} steps > hard cap {hard_step_cap}; refusing to train"
+                )
+                control.should_training_stop = True
+            return control
+
+        def on_step_end(self, args_, state, control, **kwargs):
+            if halt_training(guard, save_fn, step=int(state.global_step)):
+                control.should_training_stop = True
+            return control
+
+    return GuardCallback
+
+
+# ---------------------------------------------------------------------------
+# Guards and CLI
+# ---------------------------------------------------------------------------
+
+def prepare(root: Path, start_time: str | None, args) -> tuple[list[list[dict]], dict, CostGuard, list[Path]]:
+    """Every pre-train guard. No heavy imports."""
+    if args.epochs <= 0 or args.epochs > MAX_EPOCHS:
+        raise SystemExit(f"--epochs must be in (0, {MAX_EPOCHS}]")
     start = parse_start_time(start_time or os.environ.get(START_ENV))
     guard = CostGuard(
         start,
-        rate_cny_per_hour=args.rate if hasattr(args, "rate") else RATE_CNY_PER_HOUR,
-        cap_cny=args.cap_cny if hasattr(args, "cap_cny") else HARD_CAP_CNY,
-        margin_cny=args.margin_cny if hasattr(args, "margin_cny") else SAFETY_MARGIN_CNY,
-        max_hours=args.max_hours if hasattr(args, "max_hours") else DEFAULT_MAX_HOURS,
-        max_steps=args.max_steps if hasattr(args, "max_steps") else DEFAULT_MAX_STEPS,
-        poweroff_cmd=getattr(args, "poweroff_cmd", None),
-        poweroff=not getattr(args, "no_poweroff", False),
+        rate_cny_per_hour=args.rate,
+        cap_cny=args.cap_cny,
+        margin_cny=args.margin_cny,
+        max_hours=args.max_hours,
+        poweroff_cmd=args.poweroff_cmd,
+        poweroff=not args.no_poweroff,
     )
     if guard.should_stop(step=0):
         raise SystemExit(f"refusing to start: {guard.stopped_reason}")
-    return records, guard, files
+    require_holdout_clean(root)
+    files = list_train_files(root)
+    records = load_train_records(files, root)
+    examples, stats = build_examples(records, load_seeds())
+    return examples, stats, guard, files
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Qwen3 8B bf16 LoRA trial (data/train only)")
     p.add_argument("--start-time", default=os.environ.get(START_ENV, ""),
-                   help="instance start (ISO-8601 or epoch); billing clock")
+                   help="instance start with timezone, e.g. 2026-11-21T11:00:00+08:00, or epoch seconds")
+    p.add_argument("--root", default=str(ROOT), help="repo root (tests use a temp copy)")
     p.add_argument("--out", default=os.environ.get("LORA_OUT", DEFAULT_OUT))
+    p.add_argument("--model", default=BASE_MODEL)
+    p.add_argument("--backend", choices=("unsloth", "peft"), default="unsloth")
+    p.add_argument("--cpu", action="store_true", help="CPU smoke run: plain PEFT, fp32, no bf16")
+    p.add_argument("--smoke-steps", type=int, default=0,
+                   help="CPU smoke only: stop after N optimizer steps via the guard callback")
     p.add_argument("--epochs", type=float, default=DEFAULT_EPOCHS)
     p.add_argument("--lr", type=float, default=2e-4)
+    p.add_argument("--max-seq", type=int, default=MAX_SEQ)
+    p.add_argument("--packing", action="store_true", help="pack examples (only with flash-attention)")
     p.add_argument("--rate", type=float, default=RATE_CNY_PER_HOUR)
-    p.add_argument("--cap-cny", type=float, default=HARD_CAP_CNY)
+    p.add_argument("--cap-cny", type=float, default=HARD_CAP_CNY, help="<= 60, can only be lowered")
     p.add_argument("--margin-cny", type=float, default=SAFETY_MARGIN_CNY)
-    p.add_argument("--max-hours", type=float, default=DEFAULT_MAX_HOURS)
-    p.add_argument("--max-steps", type=int, default=DEFAULT_MAX_STEPS)
-    p.add_argument("--poweroff-cmd", default=None, help="override shutdown command (AutoDL may differ)")
-    p.add_argument("--no-poweroff", action="store_true", help="save and stop but do not run shutdown")
+    p.add_argument("--max-hours", type=float, default=None, help="<= cap / rate (≈ 8.8 h)")
+    p.add_argument("--poweroff-cmd", default=None, help="override shutdown command")
+    p.add_argument("--no-poweroff", action="store_true", help="never run the shutdown command (tests, CPU)")
+    p.add_argument("--poweroff-on-exit", choices=("auto", "yes", "no"), default="auto",
+                   help="power off after training ends or crashes (auto: yes on AutoDL)")
     p.add_argument("--dry-run", action="store_true", help="run guards only, do not load the model")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.smoke_steps and not args.cpu:
+        p.error("--smoke-steps is only allowed with --cpu")
+    if args.cpu:
+        args.backend = "peft"
+        args.no_poweroff = True
+    return args
+
+
+def poweroff_on_exit(args) -> bool:
+    if args.no_poweroff:
+        return False
+    if args.poweroff_on_exit == "auto":
+        return is_autodl()
+    return args.poweroff_on_exit == "yes"
+
+
+def load_model(args):
+    """(model, tokenizer) with LoRA attached."""
+    if args.backend == "unsloth":
+        from unsloth import FastLanguageModel  # type: ignore
+
+        model, tokenizer = FastLanguageModel.from_pretrained(
+            args.model, max_seq_length=args.max_seq, dtype=None, load_in_4bit=False,
+        )
+        model = FastLanguageModel.get_peft_model(
+            model, r=LORA_R, lora_alpha=LORA_ALPHA, lora_dropout=0.0,
+            target_modules=list(TARGET_MODULES), bias="none",
+            use_gradient_checkpointing="unsloth", random_state=SEED,
+        )
+        return model, tokenizer
+    import torch
+    from peft import LoraConfig, get_peft_model
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(args.model)
+    dtype = torch.float32 if args.cpu else torch.bfloat16
+    model = AutoModelForCausalLM.from_pretrained(args.model, **dtype_kwarg(dtype))
+    model = get_peft_model(model, LoraConfig(
+        r=LORA_R, lora_alpha=LORA_ALPHA, lora_dropout=0.0, bias="none",
+        target_modules=list(TARGET_MODULES), task_type="CAUSAL_LM",
+    ))
+    return model, tokenizer
+
+
+def dtype_kwarg(dtype) -> dict:
+    """``dtype=`` on transformers >= 4.56 (``torch_dtype`` is deprecated there)."""
+    import transformers
+
+    major, minor = (int(x) for x in transformers.__version__.split(".")[:2])
+    return {"dtype": dtype} if (major, minor) >= (4, 56) else {"torch_dtype": dtype}
+
+
+def render_texts(tokenizer, examples: list[list[dict]]) -> list[str]:
+    return [
+        tokenizer.apply_chat_template(m, tokenize=False, add_generation_prompt=False, enable_thinking=False)
+        for m in examples
+    ]
+
+
+def library_versions() -> dict:
+    out = {}
+    for name in ("torch", "transformers", "trl", "peft", "datasets", "accelerate", "unsloth"):
+        try:
+            out[name] = __import__(name).__version__
+        except Exception:  # noqa: BLE001 - optional packages
+            out[name] = None
+    return out
 
 
 def train(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    records, guard, files = prepare(ROOT, args.start_time or None, args)
+    root = Path(args.root).resolve()
+    examples, stats, guard, files = prepare(root, args.start_time or None, args)
     out = Path(args.out)
+    if not out.is_absolute():
+        out = root / out
     out.mkdir(parents=True, exist_ok=True)
     meta = {
-        "n_records": len(records), "files": [str(f) for f in files],
-        "base_model": BASE_MODEL, "lora_r": LORA_R, "lora_alpha": LORA_ALPHA,
-        "max_seq": MAX_SEQ, "epochs": args.epochs, "packing": True,
-        "start": guard.start.isoformat(), "rate": guard.rate, "cap_cny": guard.cap,
+        **stats, "files": [str(f) for f in files], "base_model": args.model, "backend": args.backend,
+        "lora_r": LORA_R, "lora_alpha": LORA_ALPHA, "max_seq": args.max_seq, "epochs": args.epochs,
+        "packing": args.packing, "start": guard.start.isoformat(), "rate": guard.rate, "cap_cny": guard.cap,
+        "guard_deadline": guard.deadline().isoformat(), "max_hours": guard.max_hours,
     }
-    (out / "run_config.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if args.dry_run:
-        print(json.dumps({"dry_run": True, "n_records": len(records), "out": str(out)}, ensure_ascii=False))
+        print(json.dumps({"dry_run": True, **meta}, ensure_ascii=False, default=str))
         return 0
 
-    # Heavy imports only after the guards have passed.
-    # Expected environment: unsloth/unsloth image, or AutoDL torch 2.8.0+cu128.
-    from unsloth import FastLanguageModel  # type: ignore
-    from trl import SFTConfig, SFTTrainer  # type: ignore
-
-    model, tokenizer = FastLanguageModel.from_pretrained(
-        BASE_MODEL, max_seq_length=MAX_SEQ, dtype=None, load_in_4bit=False,
-    )
-    model = FastLanguageModel.get_peft_model(
-        model, r=LORA_R, lora_alpha=LORA_ALPHA, lora_dropout=0.0,
-        target_modules=list(TARGET_MODULES), bias="none",
-        use_gradient_checkpointing="unsloth",
-    )
-
-    texts = []
-    for rec in records:
-        messages = record_to_messages(rec)
-        texts.append(tokenizer.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=False, enable_thinking=False,
-        ))
-
-    saved = {"done": False}
+    state = {"model": None, "tokenizer": None, "saved": False}
 
     def save_adapter() -> None:
-        if saved["done"]:
+        if state["saved"] or state["model"] is None:
             return
-        model.save_pretrained(str(out / "adapter"))
-        tokenizer.save_pretrained(str(out / "adapter"))
-        saved["done"] = True
+        state["model"].save_pretrained(str(out / "adapter"))
+        state["tokenizer"].save_pretrained(str(out / "adapter"))
+        state["saved"] = True
 
-    class GuardCallback:
-        def on_step_end(self, args_, state, control, **kwargs):
-            if halt_training(guard, save_adapter, step=int(state.global_step)):
-                control.should_training_stop = True
-            return control
-
-    trainer = SFTTrainer(
-        model=model,
-        tokenizer=tokenizer,
-        train_dataset=texts,
-        args=SFTConfig(
-            output_dir=str(out / "trainer"),
-            num_train_epochs=args.epochs,
-            per_device_train_batch_size=8,
-            gradient_accumulation_steps=2,
-            learning_rate=args.lr,
-            logging_steps=5,
-            save_steps=50,
-            bf16=True,
-            max_seq_length=MAX_SEQ,
-            packing=True,
-            seed=20261120,
-            max_steps=args.max_steps,
-        ),
-        callbacks=[GuardCallback()],
-    )
     try:
-        trainer.train()
-    finally:
+        model, tokenizer = load_model(args)
+        state.update(model=model, tokenizer=tokenizer)
+        if guard.should_stop(step=0):
+            raise SystemExit(f"stopped after model load: {guard.stopped_reason}")
+
+        from datasets import Dataset
+        from transformers import TrainerCallback
+        from trl import SFTConfig, SFTTrainer
+
+        texts = render_texts(tokenizer, examples)
+        lengths = [len(tokenizer(t, add_special_tokens=False)["input_ids"]) for t in texts]
+        n_seq = packed_sequences(lengths, args.max_seq) if args.packing else len(texts)
+        exp = expected_steps(n_seq, PER_DEVICE_BATCH, GRAD_ACCUM, args.epochs)
+        cap = step_cap(exp)  # 2 × expected: the planned schedule must fit under it
+        guard.max_steps = min(cap, args.smoke_steps) if args.smoke_steps else cap
+        meta.update(n_tokens=sum(lengths), packed_sequences_est=n_seq, expected_steps=exp,
+                    hard_step_cap=cap, versions=library_versions())
+        (out / "run_config.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+        config_fields = {f.name for f in dataclasses.fields(SFTConfig)}
+        cfg = SFTConfig(**sft_config_kwargs(
+            config_fields, out=out, epochs=args.epochs, lr=args.lr, on_cpu=args.cpu, max_seq=args.max_seq,
+            packing=args.packing,
+        ))
+        trainer_params = set(inspect.signature(SFTTrainer.__init__).parameters)
+        callback_cls = make_guard_callback(TrainerCallback, guard, save_adapter, cap)
+        trainer = SFTTrainer(
+            model=model,
+            args=cfg,
+            train_dataset=Dataset.from_dict({"text": texts}),
+            callbacks=[callback_cls()],
+            **trainer_tokenizer_kwarg(trainer_params, tokenizer),
+        )
+        result = trainer.train()
+        if guard.stopped_reason and guard.stopped_reason.startswith("planned"):
+            raise SystemExit(guard.stopped_reason)
         save_adapter()
-        # If we halted for budget, power-off already ran inside halt_training.
-        if guard.stopped_reason and not guard.poweroff_ran:
-            guard.power_off()
-    print(json.dumps({"saved": str(out / "adapter"), "stopped": guard.stopped_reason}, ensure_ascii=False))
-    return 0
+        summary = {
+            "saved": str(out / "adapter"), "stopped": guard.stopped_reason,
+            "global_step": int(trainer.state.global_step), "planned_steps": int(trainer.state.max_steps),
+            "expected_steps": exp, "hard_step_cap": cap,
+            "train_loss": float(getattr(result, "training_loss", float("nan"))),
+            "spent_cny_est": round(guard.spent_cny(), 2),
+        }
+        (out / "train_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps(summary, ensure_ascii=False))
+        return 0
+    finally:
+        try:
+            save_adapter()
+        finally:
+            if poweroff_on_exit(args) and not guard.poweroff_ran:
+                guard.power_off()
 
 
 if __name__ == "__main__":

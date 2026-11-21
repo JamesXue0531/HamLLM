@@ -389,39 +389,77 @@ Tests in `tests/test_holdout.py` check reproducibility, the 10% sizes, the 1,362
 
 ## 16. 第一次 LoRA 试训 / First LoRA trial
 
-**目的 Purpose：** 在已固定的 281 题留出集上，用开卷已核验、且不包含留出题的训练语料（1,362 条，见 §15）微调 Qwen3 8B，比较基座与 adapter 的正确率。本仓库只提交训练与评测脚本，不提交权重。不在本机花 GPU 或 API 费用。
-Run a first Qwen3 8B LoRA trial on the 1,362 filtered open-book records from §15, and evaluate on the fixed 281-item holdout. This repo commits scripts only, not weights. No GPU or API spend in this change.
+**目的 Purpose：** 在已固定的 281 题留出集上，用开卷已核验、且不包含留出题的训练语料（1,362 条，见 §15）微调 Qwen3 8B，比较基座与 adapter 的正确率。本仓库只提交训练与评测脚本，不提交权重。
+Fine-tune Qwen3 8B on the 1,362 filtered open-book records from §15 and compare base vs adapter on the fixed 281-item holdout. Scripts only, no weights.
 
-**训练设置 Training setup：** Qwen3-8B，bf16，LoRA r=16、α=16，目标模块 q/k/v/o/gate/up/down，序列长度 2048，packing，2–3 个 epoch，`enable_thinking=false`。推荐 Unsloth 官方镜像 `unsloth/unsloth`（CUDA 12.8）。AutoDL 上使用 `/root/miniconda3/bin/python3`、torch 2.8.0+cu128，数据盘 `/root/autodl-tmp`。
-Qwen3-8B, bf16, LoRA r=16, alpha=16, targets q/k/v/o/gate/up/down, seq 2048, packing, 2–3 epochs, thinking off. Prefer the official `unsloth/unsloth` image (CUDA 12.8). On AutoDL: `/root/miniconda3/bin/python3`, torch 2.8.0+cu128, data disk `/root/autodl-tmp`.
+**训练设置 Training setup：** Qwen3-8B，bf16，LoRA r=16、α=16，目标模块 q/k/v/o/gate/up/down，序列长度 2048，**不打包**（没有 flash-attention 时 TRL 打包会让样本互相看到），`num_train_epochs` 默认 2（上限 3），`enable_thinking=false`。AutoDL：`/root/miniconda3/bin/python3`、torch 2.8.0+cu128、数据盘 `/root/autodl-tmp`。版本固定在 `requirements-lora.txt`（unsloth 2025.10.1、transformers 4.56.2、trl 0.22.2、peft 0.17.1、datasets 4.1.1）。
+Qwen3-8B, bf16, LoRA r=16/α=16 on q/k/v/o/gate/up/down, seq 2048, **no packing** (TRL packing without flash-attention cross-contaminates examples), 2 epochs by default (max 3), thinking off. Versions pinned in `requirements-lora.txt`.
 
-**三条硬闸门 Three hard guards（`scripts/lora_guards.py`，训练脚本开训前必须全部通过）：**
+### 16.1 训练和评测共用同一格式 / One prompt format for training and eval（`scripts/lora_format.py`）
 
-1. **训练数据路径。** 只读取 `data/train/` 下的 JSONL。任何其他路径、`closed.jsonl`、或文件名含 holdout / eval 的文件都会导致非 0 退出。
-   Training reads JSONL only from `data/train/`. Any other path, a closed-book file, or a holdout/eval file aborts.
-2. **留出集检查。** 开训前必须先跑 `holdout.py check`；检查失败（空目录、闭卷/未核验记录、id 或题干泄漏）则中止，不得开始加载模型。
-   `holdout.py check` must pass before training; a non-zero check aborts and the model is not loaded.
-3. **费用闸门。** 按实例开机时间（`--start-time` 或环境变量 `LORA_INSTANCE_START`，ISO-8601 或 epoch；不得默认为进程启动时间）以 **¥6.8/小时** 计墙钟费用。在到达 **¥60** 硬顶之前留出安全余量（默认 ¥3.4，约 30 分钟）保存 adapter，并执行关机（默认 `shutdown -h now`，可用 `LORA_POWEROFF_CMD` 或 `--poweroff-cmd` 改成 AutoDL 等效命令）。另有硬性 `--max-hours`（默认 8 小时）和 `--max-steps`。
-   Wall-clock cost at **¥6.8/h** from instance start (`--start-time` / `LORA_INSTANCE_START`). Save the adapter and power off **before** the **¥60** cap, with a safety margin (default ¥3.4 ≈ 30 min). Also a hard max-hours (default 8 h) and max-steps cap. Power-off is configurable (`LORA_POWEROFF_CMD`).
+- 用户消息：题干 + `A.`–`D.` 选项 + 一行要求“第一行写 `Answer: X`”。考试类训练记录用改写后的题干和种子里的官方选项（官方顺序，因为解释里写的是官方字母），答案字母取自种子的 `Correct choice: X.` 行，且只在 `verdicts.gold_match` 为真时使用。法规类记录没有选项，用开放式模板，不参与字母评测。
+  User turn: stem + lettered choices + "reply `Answer: X` first". Exam records use the rewritten stem with the seed's official choices; the letter is the seed's `Correct choice` line, used only when `gold_match` is true. Regulation records use an open template.
+- 助手消息以 `Answer: X` 开头，空一行后是解释。Assistant turn: `Answer: X`, blank line, explanation.
+- 评测解析 `extract_letters`：只认大写 A–D；先找最后一个明确标记（`Answer: X`、`answer is X`、`答案：X`），再看结尾单独的字母，再看整条只有字母。冠词 `a`、`A dipole`、`C-class` 都不算。解析失败算错，并按题库报告失败数。
+  Strict parsing: uppercase A–D only; last explicit marker, then a trailing bare letter, then a letters-only reply. Unparseable = wrong, counted per pool.
+- 7 道 NCVEC 题的 `gold_answer` 丢了字母，金标准一律从 `Correct choice:` 行取。
+- 训练加载时还会对“题干 + 官方选项”的完整提示再跑一次留出集内容查重；有 5 条因为和留出题共用干扰项被剔除，实际训练 1,357 条（1,268 道选择题 + 89 条法规）。
+  At load time the full formatted prompt is re-checked against holdout content; 5 records sharing distractor text with holdout items are dropped (1,357 train examples).
+
+### 16.2 闸门 / Guards（`scripts/lora_guards.py`）
+
+1. **路径**：只读 `data/train/*.jsonl`；其他路径、闭卷、holdout/eval 文件一律退出。Only `data/train/`.
+2. **留出集检查**：先跑 `holdout.py check`，失败即中止，不加载模型。`holdout.py check` must pass first.
+3. **开机时间**：必须带时区（如 `2026-11-21T11:00:00+08:00`）或用 epoch 秒；**不带时区直接拒绝**（AutoDL 控制台是北京时间），**晚于当前时间也拒绝**。Naive or future start times are rejected.
+4. **费用**：¥6.8/小时墙钟计费。`--cap-cny` 只能 ≤ ¥60，`--rate` 只能 ≥ 6.8，`--max-hours` ≤ cap/rate（≈ 8.8 小时），`--margin-cny` ≥ ¥1.7。进程内保护在花费 + ¥3.4 余量达到上限时保存并关机。Cap ≤ ¥60, rate ≥ ¥6.8/h, max-hours ≤ cap/rate.
+5. **步数**：调度只由 `num_train_epochs` 决定，`SFTConfig.max_steps=-1`。硬上限 = 2 × 预期步数（按真实数据集行数 / 批大小 / 梯度累积算：1,357 条、batch 8、累积 2 → 每 epoch 85 步，2 epoch 170 步，上限 340）。训练器计划步数超过上限就拒绝开训。Step cap = 2 × expected steps from the real dataset; the trainer refuses to start if its plan exceeds it.
+6. **整段兜底**：模型下载、加载、训练器初始化、训练都在 try/finally 里；退出（正常或崩溃）时有模型就保存 adapter，`--poweroff-on-exit`（`auto` 在 AutoDL 上等于 yes）决定是否关机。Whole run in try/finally; power-off on exit (auto = on AutoDL).
+7. **独立看门狗** `scripts/lora_watchdog.py`：独立进程、独立会话，按绝对时间（开机时间 + (¥60 − ¥1.7)/¥6.8 小时）关机，不依赖训练进程；下载卡住、训练卡住、评测、Python 崩溃都管得到。Independent watchdog powers off at an absolute deadline regardless of the trainer.
+
+### 16.3 整个 GPU 会话 / The whole GPU session（`scripts/lora_pipeline.py`）
 
 ```
-# 先导出并检查训练语料（见 §15），再在 AutoDL 上开训
+# 在 AutoDL 上（开机后立刻）/ on AutoDL, right after boot
+cd /root/autodl-tmp/HamLLM
+/root/miniconda3/bin/python3 -m pip install -r requirements-lora.txt
 python scripts/holdout.py filter --from data/verified/fcc_part97/open.jsonl --to data/train/fcc_part97_v1.jsonl
-python scripts/holdout.py check
-# 开机时间必须是实例启动时刻，不是这条命令的启动时刻
-python scripts/lora_train.py --start-time "$INSTANCE_START" --out /root/autodl-tmp/lora_qwen3_8b
-# 只跑闸门、不加载模型（本地单测与预检）
-python scripts/lora_train.py --start-time 2026-11-20T00:00:00Z --dry-run --no-poweroff
+START="$(date +%s)"   # 或控制台开机时间，带 +08:00 / or the console time with +08:00
+python scripts/lora_pipeline.py --start-time "$START" --dry-run   # 只校验、打印步骤
+python scripts/lora_pipeline.py --start-time "$START"
 ```
 
-**评测 Eval（`scripts/lora_eval.py`）：** 只在同一份 281 题留出集上比较基座与 adapter；解码参数必须前后相同（温度 0，`enable_thinking=false`）。**必须分别报告四个题库的基座准确率与 adapter 准确率**，不得只给一个总分：Technician 41、General 42、Extra 60、CRAC 138。总分可以附加，不能代替分库数字。输出必须注明：**CRAC 是中文题库，本次训练语料只有英文**；CRAC 准确率只作迁移对照，不能当成中文训练效果。
-Evaluate base vs adapter on the same 281 holdout items, with identical decoding (temperature 0, thinking off). **Report base and adapter accuracy separately for each of the four pools** (Technician 41, General 42, Extra 60, CRAC 138). An overall score may be shown in addition, never alone. The report must note that **CRAC is Chinese and training is English-only**.
+顺序：校验开机时间和预算 → 启动看门狗 → `holdout.py check` → 训练 → 评测（基座 + adapter）→ 无论成功失败都关机（`--no-poweroff-at-end` 可关闭这一步）。每一步是子进程，任何一步失败都会走到最后的关机。
+Order: validate → arm watchdog → holdout check → train → eval → power off in `finally`.
 
-CRAC 题干与官方答案键 `[T]` 只从 gitignore 的 `data/raw/` 读取（有文件才评分；没有则警告「CRAC 题干未加载」）。
-CRAC stems and official `[T]` keys are read from gitignored `data/raw/` when present.
+### 16.4 无卡模式关机实测 / No-GPU-mode shutdown dry-run（开 GPU 之前必须做 / required before any GPU session）
 
-**测试 Tests（无 GPU）：** `tests/test_lora_guards.py` 覆盖上述三条闸门，以及评测输出中四个题库的分库准确率与中英说明均存在。
-`tests/test_lora_guards.py` covers the three guards and asserts that per-pool base/adapter output (and the CRAC language note) is present.
+1. AutoDL 控制台把实例切到**无卡模式**开机，ssh 登录。Boot the instance in 无卡模式 and ssh in.
+2. `bash scripts/autodl_shutdown_check.sh`（默认 2 分钟后执行 `shutdown -h now`；`MINUTES=1`、`POWEROFF_CMD=...` 可改）。看门狗是后台独立进程，可以退出 ssh。
+3. 在控制台确认：到点后几分钟内实例状态变为“已关机”，费用明细在那之后不再扣费。Confirm the console shows 已关机 and billing stops.
+4. 把结果（时间、命令、是否停止计费）记在这里。如果没有停止计费，**不要开 GPU**，换一个能停止计费的命令设到 `LORA_POWEROFF_CMD` 后重测。If billing does not stop, do not start the GPU; set `LORA_POWEROFF_CMD` and repeat.
+
+### 16.5 评测 Eval（`scripts/lora_eval.py`）
+
+- `run`：同一进程里先用基座、再加载 adapter，对同一批 281 道题、同一个提示词、同一套 `DECODING`（贪心，`do_sample=False`，`max_new_tokens=128`，`enable_thinking=false`）生成并打分；`DECODING` 真的传给 `generate`。GPU 上每批之间检查费用保护，超了就保存已有预测并关机。
+  `run` generates for base and adapter in one process with identical prompts and `DECODING` (actually passed to `generate`); the cost guard is checked between batches.
+- 选项顺序：按固定种子 20261120 重新排列并重映射金标准。CRAC 官方选项里正确答案 121/138 题排在 A，所以每个题库内单选题的正确字母在 A–D 间轮换，多选题随机打乱。报告每个题库的“全选 A”基线和“最常见字母”基线。
+  Choices are re-laid out with seed 20261120 and gold remapped (CRAC has gold = A in 121/138 officially); single-answer golds rotate over A–D per pool. Always-A and best-constant baselines are reported per pool.
+- **分别报告四个题库**（Technician 41、General 42、Extra 60、CRAC 138）的基座与 adapter 准确率和解析失败数；总分只能附加。输出注明：**CRAC 是中文题库，本次训练语料只有英文**。
+- 缺数据直接报错、退出码 2，不出分：CRAC 原始文件缺失、种子缺失、某题库题数不等于预期、题目没有金标准或选项、预测 id 和留出名单不一致（`score` 两个预测文件都必须给）。
+  Missing data is fatal (exit 2): missing CRAC raw / seed, wrong pool count, no gold, prediction ids ≠ holdout ids.
+
+### 16.6 测试 Tests
+
+- `tests/test_lora_guards.py`：时区/未来时间、预算上限、步数上限与 `max_steps=-1`、TRL 参数名兼容、回调继承 `TrainerCallback`、崩溃和正常结束都关机、看门狗真实子进程到点执行、pipeline 失败也关机。
+- `tests/test_lora_format.py`：字母解析正反例（含评审和测试工程师给的句子）、训练/评测同一格式、打乱后金标准重映射、7 道 NCVEC 金标准、1,362 条全部能格式化。
+- `tests/test_lora_eval.py`：缺数据报错、id 不一致报错、分库报告、解析失败计数、基线、`DECODING` 传进 `generate`。
+- `tests/test_lora_smoke.py`（slow）：在 CPU 上用 `trl-internal-testing/tiny-Qwen3ForCausalLM` 走真实 `lora_train.py --cpu`（PEFT 代替 Unsloth）跑 2 步，再用 `lora_eval.py run --cpu` 在每个题库 2 道题上做真实生成。没有 ML 依赖时跳过；设 `HAMLLM_ML_PYTHON` 指向装了 `requirements-lora.txt`（CPU 版 torch，不含 unsloth）的 Python 即可运行。已在 transformers 4.56.2 / trl 0.22.2 和 transformers 5.16.1 / trl 0.24.0 两套环境跑通。
+  CPU smoke of the real train/eval path with a tiny random Qwen3; passes on both TRL 0.22.2 and 0.24.0 stacks.
+
+```
+.venv/bin/python -m pytest -q
+HAMLLM_ML_PYTHON=/path/to/ml-venv/bin/python .venv/bin/python -m pytest tests/test_lora_smoke.py -q
+```
 
 **范围外 Out of scope：** CPT、DPO、多卡、发布权重。本次脚本不自动上传 adapter。
 CPT, DPO, multi-GPU, and publishing weights are out of scope.

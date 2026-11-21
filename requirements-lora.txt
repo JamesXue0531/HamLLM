@@ -1,0 +1,21 @@
+# LoRA trial stack (GPU on AutoDL, and the CPU smoke test). Not needed for the
+# corpus scripts or the unit tests (requirements.txt).
+#
+# AutoDL image: PyTorch 2.8.0 + CUDA 12.8, /root/miniconda3/bin/python3.
+# unsloth 2025.10.1 is the last line that supports transformers <= 4.56.2 and
+# trl <= 0.23.0 on torch 2.8; the CPU smoke test ran with exactly these pins.
+# The trainer also passed the same smoke test with the current unsloth/unsloth
+# Docker stack (transformers 5.16.1, trl 0.24.0, peft 0.20.0, datasets 4.3.0).
+# Both TRL lines use SFTConfig(max_length=...) and SFTTrainer(processing_class=...).
+#
+#   pip install -r requirements-lora.txt            # on the GPU instance
+#   CPU smoke (box): install torch==2.8.0 from https://download.pytorch.org/whl/cpu
+#   plus the pins below except unsloth / unsloth_zoo.
+torch==2.8.0
+transformers==4.56.2
+trl==0.22.2
+peft==0.17.1
+datasets==4.1.1
+accelerate==1.10.1
+unsloth==2025.10.1
+unsloth_zoo==2025.10.1

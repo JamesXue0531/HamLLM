@@ -46,3 +46,7 @@ def _rules_only_model_client():
     _mc.set_default_client(RulesOnlyClient())
     yield
     _mc.set_default_client(prev)
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "slow: CPU smoke run of the real train/eval path (needs ML deps)")
