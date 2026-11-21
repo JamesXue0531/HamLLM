@@ -83,8 +83,39 @@ def build_prompt(official: str, answer: str, explanation: str = "") -> str:
             f"{OPEN_ANSWER}\n{ans}\n{CLOSE_ANSWER}\n\nReturn the JSON object now.")
 
 
-def prompt_key(system: str, user: str) -> str:
+def prompt_key(system: str, user: str, version: str | None = None) -> str:
+    """Stable cache key: prompt version + system + user.
+
+    Round-7 responses were saved with the unversioned legacy key (system + NUL +
+    user) and ``prompt_version: "r7-1"``. ``lookup_response`` still finds those
+    rows while ``PROMPT_VERSION`` stays ``r7-1``. Bump ``PROMPT_VERSION`` when
+    ``SYSTEM_PROMPT`` or ``build_prompt`` changes; old replies then miss.
+    """
+    ver = PROMPT_VERSION if version is None else version
+    return hashlib.sha256((ver + "\x00" + system + "\x00" + user).encode("utf-8")).hexdigest()
+
+
+def legacy_prompt_key(system: str, user: str) -> str:
+    """Unversioned key used when the r7-1 calibration replies were first saved."""
     return hashlib.sha256((system + "\x00" + user).encode("utf-8")).hexdigest()
+
+
+def _row_prompt_version(row: dict) -> str:
+    return str(row.get("prompt_version") or "r7-1")
+
+
+def lookup_response(by_key: dict, system: str, user: str) -> dict | None:
+    """Find a saved reply that is valid for the current ``PROMPT_VERSION``.
+
+    Tries the versioned key first, then the r7-1 legacy key. A row is used
+    only when its ``prompt_version`` matches ``PROMPT_VERSION`` (missing
+    version is treated as r7-1).
+    """
+    for key in (prompt_key(system, user), legacy_prompt_key(system, user)):
+        row = by_key.get(key)
+        if row is not None and _row_prompt_version(row) == PROMPT_VERSION:
+            return row
+    return None
 
 
 @dataclass
@@ -304,7 +335,7 @@ class ReplayMiss(KeyError):
 
 
 class ReplayClient:
-    """Offline: answers from saved raw responses keyed by prompt hash; a miss raises (-> unsure)."""
+    """Offline: answers from saved raw responses keyed by versioned prompt hash; a miss raises (-> unsure)."""
 
     def __init__(self, path: Path):
         self.by_key: dict[str, dict] = {}
@@ -315,7 +346,7 @@ class ReplayClient:
         self.misses = 0
 
     def complete(self, system: str, user: str) -> tuple[str, dict]:
-        row = self.by_key.get(prompt_key(system, user))
+        row = lookup_response(self.by_key, system, user)
         if row is None:
             self.misses += 1
             raise ReplayMiss("no saved model response for this prompt")

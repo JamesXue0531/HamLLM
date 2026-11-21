@@ -16,7 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import model_contradiction as mc  # noqa: E402
-from common import official_regulation_text, score_record  # noqa: E402
+from common import load_jsonl, official_regulation_text, score_record  # noqa: E402
 
 PASS_JUDGE = {"steps": [{"step": "s", "verdict": "pass"}]}
 OFFICIAL = "The station may transmit on 144-148 MHz."
@@ -178,3 +178,68 @@ def test_replay_client(tmp_path):
     assert out["verified"] is True
     out = score_record(SEED, "Stations may transmit on 144-148 MHz.", "", "", PASS_JUDGE, contradiction_client=rc)
     assert out["verdict"] == "unsure" and rc.misses == 1
+
+
+def test_prompt_key_includes_version_and_legacy_differs():
+    sys, user = "sys", "user"
+    k = mc.prompt_key(sys, user)
+    assert k == mc.prompt_key(sys, user, version=mc.PROMPT_VERSION)
+    assert k != mc.legacy_prompt_key(sys, user)
+    assert k != mc.prompt_key(sys, user, version="r7-2-unused")
+    assert mc.PROMPT_VERSION == "r7-1"
+
+
+def test_replay_legacy_r7_key_still_matches(tmp_path):
+    """r7 calibration rows used the unversioned hash; they must still replay at r7-1."""
+    p = mc.build_prompt(official_regulation_text(SEED), ANSWER)
+    row = {"key": mc.legacy_prompt_key(mc.SYSTEM_PROMPT, p), "prompt_version": "r7-1",
+           "content": '{"contradicts": "no", "span": ""}', "usage": {}}
+    f = tmp_path / "legacy.jsonl"
+    f.write_text(json.dumps(row) + "\n")
+    rc = mc.ReplayClient(f)
+    out = score_record(SEED, ANSWER, "", "", PASS_JUDGE, contradiction_client=rc)
+    assert out["verdict"] == "pass" and out["verified"] is True and rc.misses == 0
+
+
+def test_replay_miss_without_saved_reply_is_unsure_not_fail(tmp_path):
+    f = tmp_path / "empty.jsonl"
+    f.write_text("")
+    rc = mc.ReplayClient(f)
+    out = score_record(SEED, ANSWER, "", "", PASS_JUDGE, contradiction_client=rc)
+    assert out["verdict"] == "unsure" and out["verified"] is False
+    assert out["model_contradiction"]["status"] == "unsure"
+    assert rc.misses == 1
+
+
+def test_bumped_prompt_version_does_not_reuse_old_replies(tmp_path, monkeypatch):
+    p = mc.build_prompt(official_regulation_text(SEED), ANSWER)
+    row = {"key": mc.legacy_prompt_key(mc.SYSTEM_PROMPT, p), "prompt_version": "r7-1",
+           "content": '{"contradicts": "no", "span": ""}', "usage": {}}
+    f = tmp_path / "legacy.jsonl"
+    f.write_text(json.dumps(row) + "\n")
+    monkeypatch.setattr(mc, "PROMPT_VERSION", "r7-2-test")
+    rc = mc.ReplayClient(f)
+    out = score_record(SEED, ANSWER, "", "", PASS_JUDGE, contradiction_client=rc)
+    assert out["verdict"] == "unsure" and out["verified"] is False
+    assert rc.misses == 1
+
+
+def test_saved_r7_gold_self_check_replays_54_and_36_stay_unsure():
+    """The 54 gold replies saved in r7 must still verify; the 36 with no reply stay unsure."""
+    seeds = [s for s in load_jsonl(ROOT / "data/seeds/fcc_part97.jsonl") if s.get("type") == "regulation"]
+    resp = ROOT / "data/verified/fcc_part97/model_calibration_r7/responses.jsonl"
+    rc = mc.ReplayClient(resp)
+    verified, unsure, fail = [], [], []
+    for s in seeds:
+        out = score_record(s, s["gold_answer"], "", "", PASS_JUDGE, contradiction_client=rc)
+        if out["verified"]:
+            verified.append(s["id"])
+        elif out["verdict"] == "fail":
+            fail.append(s["id"])
+        else:
+            unsure.append(s["id"])
+            assert out["verdict"] == "unsure" and out["verified"] is False
+    assert fail == []
+    assert len(verified) == 54 and len(unsure) == 36
+    assert rc.misses == 36
+    # Keys in the saved file are still the unversioned r7-1 hashes; lookup must accept them.

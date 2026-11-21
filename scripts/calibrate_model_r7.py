@@ -62,20 +62,22 @@ def _prompt(item: dict) -> str:
 def call(items: list[dict], cap_cny: float = CAP_CNY) -> dict:
     require_offpeak()
     saved = _saved()
-    done = {r["key"] for r in saved}
+    by_key = {r["key"]: r for r in saved}
     ledger = mc.Ledger(min(cap_cny, CAP_CNY), CNY_PER_USD)
     ledger.usd = sum(float(r.get("usd") or 0) for r in saved)  # cumulative across smoke + full
     client = mc.OpenAICompatibleClient(log_dir=OUT, ledger=ledger)
     stopped, n_new, errors = "", 0, Counter()
     for it in items:
         user = _prompt(it)
-        if mc.prompt_key(mc.SYSTEM_PROMPT, user) in done:
+        if mc.lookup_response(by_key, mc.SYSTEM_PROMPT, user) is not None:
             continue
         client.tag = it["id"]
         try:
             client.complete(mc.SYSTEM_PROMPT, user)
             n_new += 1
-            done.add(mc.prompt_key(mc.SYSTEM_PROMPT, user))
+            # Re-read after append so a later resume still sees the new versioned key.
+            by_key[mc.prompt_key(mc.SYSTEM_PROMPT, user)] = {"key": mc.prompt_key(mc.SYSTEM_PROMPT, user),
+                                                             "prompt_version": mc.PROMPT_VERSION}
         except mc.BudgetExceeded as exc:
             stopped = str(exc)
             break
@@ -96,7 +98,7 @@ def evaluate(items: list[dict]) -> dict:
         final = score_record(it["seed"], it["answer"], it["explanation"], "", PASS_JUDGE,
                              contradiction_client=replay)
         user = _prompt(it)
-        raw = replay.by_key.get(mc.prompt_key(mc.SYSTEM_PROMPT, user)) if replay else None
+        raw = mc.lookup_response(replay.by_key, mc.SYSTEM_PROMPT, user) if replay else None
         model = (mc.parse_reply(raw["content"], f"{it['answer']}\n{it['explanation']}") if raw
                  else mc.Check("not_run"))
         rows.append({
