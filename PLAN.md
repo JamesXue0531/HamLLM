@@ -400,11 +400,21 @@ Qwen3-8B, bf16, LoRA r=16/α=16 on q/k/v/o/gate/up/down, seq 2048, **no packing*
 - 用户消息：题干 + `A.`–`D.` 选项 + 一行要求“第一行写 `Answer: X`”。考试类训练记录用改写后的题干和种子里的官方选项（官方顺序，因为解释里写的是官方字母），答案字母取自种子的 `Correct choice: X.` 行，且只在 `verdicts.gold_match` 为真时使用。法规类记录没有选项，用开放式模板，不参与字母评测。
   User turn: stem + lettered choices + "reply `Answer: X` first". Exam records use the rewritten stem with the seed's official choices; the letter is the seed's `Correct choice` line, used only when `gold_match` is true. Regulation records use an open template.
 - 助手消息以 `Answer: X` 开头，空一行后是解释。Assistant turn: `Answer: X`, blank line, explanation.
-- 评测解析 `extract_letters`：只认大写 A–D；先找最后一个明确标记（`Answer: X`、`answer is X`、`答案：X`），再看结尾单独的字母，再看整条只有字母。冠词 `a`、`A dipole`、`C-class` 都不算。解析失败算错，并按题库报告失败数。
-  Strict parsing: uppercase A–D only; last explicit marker, then a trailing bare letter, then a letters-only reply. Unparseable = wrong, counted per pool.
+- 评测解析 `extract_letters`（第 11 轮修订）：只认大写 A–D。① 第一个非空行开头是 `Answer: X`（或 `答案：X`）就以它为准，后面解释里提到的别的字母一律不看；② 否则取全文**第一个**明确标记（`answer is X`、`答案是 X`），如果后面的标记给出不同字母，算歧义；③ 再看整条只有字母、或结尾单独的字母。`A or B`、`A/B`、`B 或 C` 算歧义。多选可以连写（`AC`）或用逗号、`and`、`和` 连接（`Answer: B and C` → BC）。冠词 `a`、`A dipole`、`C-class` 都不算。解析失败和歧义都算错，并按题库报告失败数。
+  Strict parsing (round 11): uppercase A–D only. (1) A leading `Answer: X` on the first non-empty line wins, whatever the explanation says later; (2) otherwise the **first** explicit marker, and a later marker with different letters makes the reply ambiguous; (3) then a letters-only reply or a trailing bare letter. "A or B" is ambiguous. Multi-answer may use commas or "and". Unparseable/ambiguous = wrong, counted per pool.
 - 7 道 NCVEC 题的 `gold_answer` 丢了字母，金标准一律从 `Correct choice:` 行取。
 - 训练加载时还会对“题干 + 官方选项”的完整提示再跑一次留出集内容查重；有 5 条因为和留出题共用干扰项被剔除，实际训练 1,357 条（1,268 道选择题 + 89 条法规）。
   At load time the full formatted prompt is re-checked against holdout content; 5 records sharing distractor text with holdout items are dropped (1,357 train examples).
+
+**训练文件不入库 / Training exports are not committed：** `data/train/*.jsonl` 已加入 `.gitignore`（`data/train/README.md` 仍入库）。在新的工作树或 GPU 实例上先重新生成，再跑检查：
+`data/train/*.jsonl` is gitignored (the README stays tracked). Regenerate it in a fresh checkout or on the GPU instance, then check:
+
+```
+python scripts/holdout.py filter --from data/verified/fcc_part97/open.jsonl --to data/train/fcc_part97_v1.jsonl
+python scripts/holdout.py check   # 1,362 条、0 问题 / 1,362 rows, 0 issues
+```
+
+导出是确定性的（同样输入逐字节相同），所以不入库不影响复现。The export is deterministic, so not committing it does not affect reproducibility.
 
 ### 16.2 闸门 / Guards（`scripts/lora_guards.py`）
 

@@ -51,6 +51,33 @@ def test_extract_letters(text, want):
     assert lf.extract_letters(text) == want
 
 
+# Review round 11: the leading "Answer: X" wins; first marker, not last;
+# "A or B" is ambiguous; multi-answer accepts "and".
+@pytest.mark.parametrize("text,want", [
+    ("Answer: B\n\nOption A is wrong, so answer D is a common trap.", "B"),
+    ("Answer: B\n\nThe answer A would be correct for 2 m, not here.", "B"),
+    ("Answer: C\n\nA common mistake is to pick answer B.", "C"),
+    ("So the answer is A or B.", ""),
+    ("Answer: B and C", "BC"),
+    # more of the same rules
+    ("Answer: A or B", ""),
+    ("A or B", ""),
+    ("Answer: B/C", ""),
+    ("答案：B 或 C", ""),
+    ("Answer: B, C and D", "BCD"),
+    ("Answer: B, A is wrong because …", "B"),
+    ("Answer: B and A dipole is not involved", "B"),
+    ("answer is C, not B", "C"),
+    ("I think the answer is B; answer B is right.", "B"),
+    # no leading line, two different explicit markers → conflict → unparseable
+    ("The answer is B. Picking answer C is a trap.", ""),
+    # leading line without a letter falls back to the other rules
+    ("Answer: the dummy load\nSo the answer is D.", "D"),
+])
+def test_extract_letters_round11(text, want):
+    assert lf.extract_letters(text) == want
+
+
 def test_lowercase_article_never_choice_a():
     for text in ("a dummy load", "it is a filter", "use a choke, a capacitor and a resistor"):
         assert lf.extract_letters(text) == ""

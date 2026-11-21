@@ -6,10 +6,11 @@ One prompt format for both SFT export and eval (review round 10 #2, #3):
 - The user turn lists the question and lettered choices ``A.`` … ``D.``.
 - The assistant turn starts with ``Answer: X`` (X = choice letters,
   uppercase), then a blank line and the explanation.
-- ``extract_letters`` parses a model reply strictly: uppercase letters only,
-  so the English article "a" is never read as choice A. A reply with no
-  parseable answer returns "" and is counted as wrong *and* as a parse
-  failure in the eval report.
+- ``extract_letters`` parses a model reply strictly: the leading
+  ``Answer: X`` line wins; otherwise the first explicit marker; "A or B" and
+  conflicting markers are unparseable. Uppercase letters only, so the
+  English article "a" is never read as choice A. An unparseable reply
+  returns "" and is counted as wrong *and* as a parse failure.
 - ``shuffle_choices`` permutes choices deterministically per item id and
   remaps the gold key (CRAC lists the correct answer first in 121/138 items).
 
@@ -143,19 +144,31 @@ def shuffle_choices(item_id: str, choices: list[str], key: str,
 # Strict parsing of a model reply
 # ---------------------------------------------------------------------------
 
-# Letters are adjacent ("AC") or separated by an explicit comma on the same
-# line ("A, C"); a newline never joins letters ("Answer: B\n\nA dipole…" is B).
-_LETTERS_RE = r"([A-D](?:(?:[ \t]*[,、和&][ \t]*)?[A-D]){0,3})"
-# "Answer: B", "answer is C", "the answer B", "答案：C", "**Answer:** D"
+# One letter group, A–D uppercase, not part of a word ("C-class", "A dipole").
+_GROUP = r"[\(（]?([A-D]{1,4})(?![A-Za-z0-9\-])[\)）]?"
+# A further letter joined by a comma / "and" / 和 counts only if it is itself
+# followed by the end, punctuation or another joiner ("Answer: B, A is wrong"
+# stays B; "Answer: B and C" is BC). A newline never joins letters.
+_JOIN = re.compile(
+    r"[ \t]*(?:,|，|、|&|和|及|以及|\band\b)[ \t]*" + _GROUP
+    + r"(?=[ \t]*(?:$|[,，、&.。;；!)）\n]|\band\b|和|及))",
+    re.M,
+)
+_FIRST = re.compile(r"[ \t]*\**" + _GROUP)
+# "A or B", "A/B", "A 或 B" right after the letters → ambiguous.
+_OR = re.compile(r"[ \t]*(?:\bor\b|或者|或|/)[ \t]*[\(（]?[A-D](?![A-Za-z0-9\-])")
+# Leading format required by training: "Answer: X" / "**Answer:** X" / "答案：X".
+_LEAD_RE = re.compile(r"^\**[ \t]*(?i:answer|正确答案|答案)[ \t]*\**[ \t]*[:：][ \t]*\**")
+# Anywhere: "answer is C", "the answer B", "correct choice is A", "答案是 C".
 _MARKER_RE = re.compile(
-    r"(?i:answer|correct (?:choice|option)|答案|正确答案)\**\s*(?i:is|是|为)?\s*[:：=]?\s*\**\s*[\(（]?"
-    + _LETTERS_RE
-    + r"(?![A-Za-z0-9\-])"
+    r"(?i:\banswer|\bcorrect (?:choice|option)|正确答案|答案)\**[ \t]*(?i:is\b|是|为)?[ \t]*[:：=]?[ \t]*\**"
 )
 # Reply that ends with a bare choice letter: "…, so D", "Bad …; C", "(B)."
 _TRAILING_RE = re.compile(r"(?:^|[\s;,:；，：(（])[\(（]?([A-D])[\)）]?[\.。!]?\s*$")
+_TRAILING_OR_RE = re.compile(r"[A-D][\)）]?[ \t]*(?:\bor\b|或者|或|/)[ \t]*[\(（]?[A-D][\)）]?[\.。!]?\s*$")
 # Reply that is only the letter(s): "B", "(C)", "AC", "B."
 _BARE_RE = re.compile(r"^\s*[\(（]?([A-D]{1,4})[\)）]?[\.。]?\s*$")
+AMBIGUOUS = None  # sentinel returned by _letters_at
 
 
 def _clean(text: str) -> str:
@@ -165,23 +178,63 @@ def _clean(text: str) -> str:
     return text.strip()
 
 
+def _letters_at(text: str, pos: int) -> str | None:
+    """Letters starting at ``pos``: "" if none, None if ambiguous ("A or B")."""
+    m = _FIRST.match(text, pos)
+    if not m:
+        return ""
+    letters = set(m.group(1))
+    end = m.end()
+    while True:
+        j = _JOIN.match(text, end)
+        if not j:
+            break
+        letters |= set(j.group(1))
+        end = j.end()
+    if _OR.match(text, end):
+        return AMBIGUOUS
+    return "".join(sorted(letters))
+
+
 def extract_letters(text: str) -> str:
     """Return the sorted choice key ("B", "AC") or "" if unparseable.
 
-    Order: (1) the last explicit marker ("Answer: X", "answer is X", "答案：X");
-    (2) a bare letter at the very end; (3) a reply that is only letters.
+    1. The training format: ``Answer: X`` at the start of the first non-empty
+       line wins; anything the explanation says afterwards is ignored.
+    2. Otherwise the FIRST explicit marker ("answer is X", "答案是 X"); if a
+       later marker names different letters, the reply is ambiguous → "".
+    3. Otherwise a reply that is only letters, then a bare letter at the end.
+    "A or B" (or "A/B", "A 或 B") is ambiguous → "". Multi-answer keys may be
+    adjacent ("AC") or joined by commas / "and" / 和 ("B and C" → "BC").
     Letters must be uppercase A–D and not part of a word ("C-class", "A dipole").
     """
     t = _clean(text)
     if not t:
         return ""
-    hits = list(_MARKER_RE.finditer(t))
-    if hits:
-        raw = re.sub(r"[^A-D]", "", hits[-1].group(1))
-        return "".join(sorted(set(raw)))
+    first_line = next((ln.strip() for ln in t.splitlines() if ln.strip()), "")
+    lead = _LEAD_RE.match(first_line)
+    if lead:
+        got = _letters_at(first_line, lead.end())
+        if got is AMBIGUOUS:
+            return ""
+        if got:
+            return got
+    found: list[str] = []
+    for m in _MARKER_RE.finditer(t):
+        got = _letters_at(t, m.end())
+        if got is AMBIGUOUS:
+            if not found:
+                return ""
+            continue
+        if got:
+            found.append(got)
+    if found:
+        return found[0] if all(f == found[0] for f in found) else ""
     m = _BARE_RE.match(t)
     if m:
         return "".join(sorted(set(m.group(1))))
+    if _TRAILING_OR_RE.search(t):
+        return ""
     m = _TRAILING_RE.search(t)
     if m:
         return m.group(1)

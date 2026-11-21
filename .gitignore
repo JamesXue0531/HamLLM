@@ -19,3 +19,9 @@ data/train_runs/
 # reports/RESULTS.md stays tracked; LoRA eval outputs do not
 reports/lora_*
 .venv
+
+# Generated training exports are not committed (round 11); regenerate with
+#   python scripts/holdout.py filter --from data/verified/fcc_part97/open.jsonl --to data/train/fcc_part97_v1.jsonl
+# data/train/README.md stays tracked.
+data/train/*.jsonl
+data/train/**/*.jsonl
