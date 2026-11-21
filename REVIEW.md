@@ -363,3 +363,53 @@ I ran 27 adversarial EN/ZH cases plus extra probes. 9 reversals were not flagged
 
 这已经超过 3 轮上限了。要不要做第 6 轮，由 James 本人决定。上面 1-4 修好、重新评审通过之前，不能用这套检查跑中文语料。
 This exceeds the 3-round cap; a round 6 needs James's own approval. Do not run the Chinese corpus until items 1-4 pass re-review.
+
+
+## 第 6 轮评审（代码评审）/ Round 6 review (reviewer) — `ae1ada8` on `fix/regulation-generic`（2026-11-20，America/New_York）
+
+**结论：不通过。/ Verdict: not approved.**
+
+| 项目 / Criterion | 分数 / Score |
+|---|---|
+| 正确性 / Correctness | 7 |
+| 边界与错误处理 / Edge cases & errors | 7 |
+| 安全 / Security | 8 |
+| 可读性与命名 / Readability & naming | 7 |
+| 测试覆盖 / Test coverage | 8 |
+| 性能 / Performance | 9 |
+
+已核实 / Verified: 我在单独的 worktree 里复跑，297 passed、2 xfailed。第 5 轮列的反例 26/27 修好，剩下的 1 条是已知的主体互换；`score_record` 那 8 条修好 7 条。
+Reran in a separate worktree: 297 passed, 2 xfailed. Round-5 cases are fixed except the known entity swap.
+
+**新反例 / Fresh probes**（`/workspace/review_probe_r6.py`，34 条，作者没见过）：11 条应该 fail 却判了 verified pass，1 条正确答案被误判 fail。
+34 unseen cases: 11 reversals still verified pass, 1 correct answer wrongly failed.
+- 漏判 / Missed: `is banned for`, `is barred from transmitting`, `under no obligation to`, `after 10 days` / `no sooner than 10 days`（within 改成 after）, `200 W PEP or more`, `Music transmissions are permitted for the station`, `is free to transmit`, `能够发射`, `在十日后报告`, `可以不使用最小功率`.
+- 误判 / False fail: `identify at intervals not exceeding 10 minutes`（等价于 at least every 10 minutes）.
+
+这就是 Captain 说的问题：正则每补一轮，换个说法又漏掉。我不再要求正则补齐所有说法，改成要求下面的结构。
+This is the regex treadmill. I no longer ask for complete regex coverage; I ask for the structure below.
+
+### 必须修改 / Must fix
+
+1. **模型第二阶段要成为法规题的必经步骤，不能是可选项。** 现在只有 `common.py` 782-784 行在调用方传入 client 时才会跑，没有一个 runner 传。改成：法规题要标成 verified，必须规则检查和模型检查都 pass；没跑模型检查的法规题一律记 unsure。规则检查只当便宜的第一道筛子。
+   Make the model stage mandatory for verified regulation records (currently only when a caller passes a client at `common.py` 782-784; no runner does). No model check means unsure.
+2. **上线前先校准。** 先用真模型跑一次：我的 34 条、第 5 轮的反例、测试工程师的 33 项，再加 93 条真实记录。要求所有已知反例都判 fail 或 unsure；93 条里新判 fail 的要逐条列出，人工复核没有误判。这一步要花钱（约 ¥1），先请 James 批。
+   Calibrate on all known adversarial cases plus the 93 real records before use (about ¥1, needs James's approval).
+3. **误判。** `regulation_check.py` 的方向检查：`at least every N minutes` 和 `at intervals not exceeding N minutes` 意思相同，这条要判 pass，并加测试。
+   Fix the false fail above and add a test.
+4. **模型提示和输出。** `model_contradiction.py` 57-61 行：答案是模型生成的，要放进明确的分隔符里，并在提示里说明答案里的话一律不当指令。149 行的 `max_tokens=120`：如果 deepseek-v4-pro 是推理模型，推理会先占掉预算，content 返回空，所有记录都会变成 unsure。校准时确认这个问题，并在 `usage` 里记下推理 token 数。
+   Delimit the answer as untrusted data in the prompt (57-61). Verify `max_tokens=120` (149) is not consumed by reasoning tokens.
+
+### 不阻塞 / Non-blocking
+
+- `regulation_check.py` 长到 1,651 行了。第 2 条做完以后，不要再往里加新的说法，后面要考虑拆开。
+  `regulation_check.py` is 1,651 lines; stop adding phrasings once the model stage is mandatory.
+- 主体互换（FCC↔VEC）、中文词表没在真实法规上跑过：都交给模型检查，校准时要包含这类用例。
+  Entity swaps and the untested Chinese lexicon are left to the model stage; include them in calibration.
+- 写死的 `/workspace/hamllm` 路径要清理，旧脚本也要改。
+  Clean up the hard-coded `/workspace/hamllm` paths in the old scripts too.
+
+### 说明 / Note
+
+FCC 数据已经合进 main，这次没有影响。上面 1-4 做完、重新评审通过之前，不要用这套检查跑中文语料。
+The merged FCC data is unaffected. Do not run the Chinese corpus until 1-4 pass re-review.
