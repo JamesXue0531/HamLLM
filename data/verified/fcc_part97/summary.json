@@ -172,6 +172,13 @@
       "n_changed": 2,
       "report": "/workspace/hamllm/data/verified/fcc_part97/verdict_rescore_round5.json",
       "at": "2026-11-20 18:46 America/New_York"
+    },
+    "round5b_generic_regulation": {
+      "n_changed": 0,
+      "report": "data/verified/fcc_part97/verdict_rescore_round5b.json",
+      "at": "2026-11-20 19:00 America/New_York",
+      "offline": true,
+      "api_called": false
     }
   }
 }

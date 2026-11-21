@@ -310,7 +310,47 @@ def official_key_fact_coverage(official: str, claimed: str) -> float:
     (James 2026-11-20 18:00 America/New_York, round 4). Round 5: for official
     tables only the rows the answer talks about count (relevant_official_text).
     """
-    official = relevant_official_text(official, claimed)
+    whole = _coverage_of(relevant_official_text(official, claimed), claimed)
+    focused = _focused_coverage(official, claimed)
+    return max(whole, focused)
+
+
+# Round 5b: a short, faithful paraphrase of one or two sub-paragraphs of a
+# long section should not be held to the whole section.  Coverage is then
+# measured on the official sentences the answer actually aligns to, but only
+# when the answer is faithful: at least CLAIM_PRECISION_THRESHOLD of its own
+# content words/numbers occur in the official text.  The 0.45 coverage
+# threshold itself is unchanged.  Vague/over-long summaries (closed 97.513,
+# 97.109, 97.21-i-c, 97.311 ...) have precision <= 0.35 and keep whole-section
+# coverage.
+CLAIM_PRECISION_THRESHOLD = 0.6
+
+
+def claim_precision(official: str, claimed: str) -> float:
+    off = _normalize_words(_official_body(official or ""))
+    cl = _normalize_words(claimed or "")
+    ct, ot = content_tokens(cl), content_tokens(off)
+    num = re.compile(r"\b\d+(?:\.\d+)?\b")
+    cn, on = set(num.findall(cl)), set(num.findall(off))
+    total = len(ct) + len(cn)
+    return (len(ct & ot) + len(cn & on)) / total if total else 0.0
+
+
+def _focused_coverage(official: str, claimed: str) -> float:
+    if not claimed or claim_precision(official, claimed) < CLAIM_PRECISION_THRESHOLD:
+        return 0.0
+    off = _normalize_words(_official_body(official))
+    rows = [Sent(x, content_tokens(x), []) for x in split_sentences(off) if x.count("|") < 3]
+    picked: list[str] = []
+    for s in split_sentences(_normalize_words(claimed)):
+        for c in re.split(r"[,;，；]", s):
+            best, shared, _ = _align(Sent(c, content_tokens(c), []), rows)
+            if best is not None and shared >= 2 and best.text not in picked:
+                picked.append(best.text)
+    return _coverage_of("\n".join(picked), claimed) if picked else 0.0
+
+
+def _coverage_of(official: str, claimed: str) -> float:
     facts = official_key_facts(official)
     if not facts:
         return 0.0
@@ -672,8 +712,15 @@ def _bind_official_cells(ans: dict, official_allocs: list[dict]) -> list[dict]:
 
 @dataclass(frozen=True)
 class Lexicon:
-    """Small per-language lexicon. Order of checks: prohibit, oblige, permit."""
+    """Small per-language lexicon.
 
+    Deontic polarities: ``opt`` (not required / need not / 无须), ``pro``
+    (prohibited), ``oblig`` (must / shall / 应当), ``perm`` (may / 可以).
+    Patterns are applied in that order and each match masks its span, so
+    "is not required to" is never also read as "required to".
+    """
+
+    optional: re.Pattern
     prohibit: re.Pattern
     oblige: re.Pattern
     permit: re.Pattern
@@ -683,6 +730,13 @@ class Lexicon:
 
 
 EN = Lexicon(
+    optional=re.compile(
+        r"\b(?:is|are|be|being)\s+not\s+required(?:\s+to)?\b|\bnot\s+required(?:\s+to)?\b|"
+        r"\bneed\s+not\b|\bneedn't\b|\bdo(?:es)?\s+not\s+(?:need|have)\s+to\b|"
+        r"\b(?:is|are)\s+not\s+(?:necessary|mandatory|obligatory)\b|\b(?:is|are)\s+optional\b|"
+        r"\bnot\s+obligated\s+to\b",
+        re.I,
+    ),
     prohibit=re.compile(
         r"\b(?:may|must|shall|can|will|should)\s+not\b|\bcannot\b|\bcan't\b|"
         r"\b(?:must|shall)\s+never\b|\bnor\s+(?:may|shall|must)\b|"
@@ -693,8 +747,9 @@ EN = Lexicon(
         re.I,
     ),
     oblige=re.compile(
-        r"\b(?:must|shall)\b|\b(?:is|are|be)\s+required\s+to\b|\brequired\s+to\b|"
-        r"\brequires?\s+that\b|\b(?:has|have)\s+to\b|\bis\s+obligated\s+to\b",
+        r"\b(?:must|shall)\b|\b(?:is|are|be)\s+required\b|\brequired\s+to\b|"
+        r"\brequires?\s+that\b|\b(?:has|have)\s+to\b|\bis\s+obligated\s+to\b|"
+        r"\b(?:is|are)\s+(?:mandatory|obligatory)\b",
         re.I,
     ),
     permit=re.compile(
@@ -707,14 +762,16 @@ EN = Lexicon(
     skip_after_modal=frozenset(
         {"be", "been", "not", "also", "only", "then", "still", "never", "either",
          "both", "further", "otherwise", "have", "the", "a", "an", "to", "its",
-         "their", "his", "her", "any", "each", "be", "is", "are"}
+         "their", "his", "her", "any", "each", "is", "are"}
     ),
 )
 
 ZH = Lexicon(
+    optional=re.compile(r"无须|无需|毋须|不必|不需要|不需|不用|不要求|非必须"),
     prohibit=re.compile(r"不得|禁止|不准|严禁|不应当|不应|不可以|不可|不能|不允许|不许"),
     oblige=re.compile(r"应当|必须|(?<![相供对适反答])应(?![用答])|须|需要"),
-    permit=re.compile(r"可以|允许|准许|有权|(?<![许认])可(?![能靠见])"),
+    # 只能 / 仅能 / 仅可: exclusively permitted (also caught as a quantifier).
+    permit=re.compile(r"只能|仅能|仅可|只可|只准|可以|允许|准许|有权|(?<![许认])可(?![能靠见])"),
     quantifier=re.compile(r"仅限|仅|只能|只|唯一|所有|全部|一律"),
     exception=re.compile(r"除[^，。；]{0,30}外|但是|但|除非"),
     skip_after_modal=frozenset(),
@@ -743,7 +800,7 @@ _FUNC = {
     "cfr", "about", "after", "before", "during", "within", "without", "between",
 }
 
-_ZH_MODAL_CHARS = set("不得禁止准严应当必须需要可以允许有权许能")
+_ZH_MODAL_CHARS = set("不得禁止准严应当必须需要可以允许有权许能无毋只仅")
 
 
 def content_tokens(text: str) -> set[str]:
@@ -850,16 +907,85 @@ class Quantity:
     raw: str
     start: int
     unit: str = ""  # canonical unit as written (hour, minute, w, kw, 小时, ...)
+    bound: str | None = None  # le / lt / ge / gt as written ("at least", "exceeding", 不超过 ...)
+    absorbed: bool = False    # the bound phrase itself carries the negation ("must not exceed")
+    clause_prohibits: bool = False  # its clause carries a prohibition ("No station may ... exceeding")
+    end: int = 0
 
 
 def _mask(text: str, pattern: str, flags: int = re.I) -> str:
     return re.sub(pattern, lambda m: " " * len(m.group(0)), text, flags=flags)
 
 
+# Bound (direction) words bound to the quantity that follows / precedes them.
+# (regex, direction, negation absorbed). Longest phrases first.
+_EN_BOUND_BEFORE = [
+    (r"not\s+to\s+exceed|(?:must|shall|may|will|can|does|do|should)\s+not\s+exceed|cannot\s+exceed|"
+     r"not\s+exceed(?:ing)?|no\s+more\s+than|not\s+more\s+than|no\s+greater\s+than|"
+     r"not\s+greater\s+than|no\s+longer\s+than|not\s+longer\s+than|no\s+older\s+than|"
+     r"not\s+(?:above|over)", "le", True),
+    (r"no\s+less\s+than|not\s+less\s+than|no\s+fewer\s+than|not\s+fewer\s+than|"
+     r"no\s+younger\s+than|not\s+younger\s+than|not\s+(?:below|under)|no\s+shorter\s+than", "ge", True),
+    (r"at\s+most|up\s+to|maximum(?:\s+of)?|limited\s+to|a\s+max(?:imum)?\s+of", "le", False),
+    (r"at\s+least|minimum(?:\s+of)?|a\s+min(?:imum)?\s+of", "ge", False),
+    (r"exceed(?:s|ing)?|more\s+than|greater\s+than|longer\s+than|older\s+than|above|over", "gt", False),
+    (r"below|less\s+than|fewer\s+than|shorter\s+than|younger\s+than|under", "lt", False),
+]
+_EN_BOUND_AFTER = [
+    (r"or\s+(?:more|older|greater|longer|over|above)", "ge"),
+    (r"or\s+(?:less|fewer|younger|shorter|under|below)", "le"),
+]
+_ZH_BOUND_BEFORE = [
+    (r"不得超过|不应超过|不能超过|不可超过|不超过|不大于|不高于|不多于|不长于", "le", True),
+    (r"不得低于|不应低于|不能低于|不低于|不少于|不小于|不短于", "ge", True),
+    (r"低于|少于|小于|短于|未满|不满|不足", "lt", False),
+    (r"至多|最多|最高|最长", "le", False),
+    (r"至少|最少|最低|最短|年满|满", "ge", False),
+    (r"超过|高于|大于|多于|长于", "gt", False),
+]
+_ZH_BOUND_AFTER = [(r"以上|及以上", "ge"), (r"以下|以内|之内|及以下", "le")]
+_EN_BOUND_RE = [(re.compile(rf"\b(?:{p})\s*$", re.I), d, a) for p, d, a in _EN_BOUND_BEFORE]
+_ZH_BOUND_RE = [(re.compile(rf"(?:{p})$"), d, a) for p, d, a in _ZH_BOUND_BEFORE]
+
+
+def _bound_for(t: str, start: int, end: int) -> tuple[str | None, bool]:
+    """Direction word attached to the quantity at t[start:end]."""
+    after = t[end:end + 16]
+    for pat, d in _EN_BOUND_AFTER:
+        if re.match(rf"\s*,?\s*(?:{pat})\b", after, re.I):
+            return d, False
+    for pat, d in _ZH_BOUND_AFTER:
+        if re.match(rf"\s*(?:{pat})", after):
+            return d, False
+    before = t[max(0, start - 40):start]
+    before = re.split(r"[,;:.，；：。]|\d", before)[-1]  # same clause, no earlier number
+    # Allow a few filler words between the bound and the number
+    # ("at least every 10", "至少由3名", "exceeding a total of 1").
+    en_fill = re.compile(r"(?:\s+(?:a|an|the|every|each|total|of|time|period|of\s+a|for|by|team|power)\b)*\s*$", re.I)
+    trimmed = en_fill.sub("", before)
+    for rx, d, a in _EN_BOUND_RE:
+        if rx.search(trimmed):
+            return d, a
+    zh = re.sub(r"\s+", "", before)[-8:]
+    for k in range(len(zh) + 1):
+        seg = zh[: len(zh) - k]  # drop up to 8 trailing filler chars (由, 每次, 的 ...)
+        if k > 5:
+            break
+        for rx, d, a in _ZH_BOUND_RE:
+            if rx.search(seg):
+                return d, a
+    return None, False
+
+
 def extract_quantities(text: str) -> list[Quantity]:
     """Numbers with a unit or counted noun. Ranges, citations and list markers are skipped."""
     t = _normalize_words(text or "")
     # once / twice / thrice are counts of times.
+    t = re.sub(r"\b(\d+(?:\.\d+)?)\s+([a-z]+)\s+and\s+a\s+half\b",
+               lambda m: f"{float(m.group(1)) + 0.5:g} {m.group(2)}", t)
+    t = re.sub(r"\b(\d+(?:\.\d+)?)\s+and\s+a\s+half\s+([a-z]+)",
+               lambda m: f"{float(m.group(1)) + 0.5:g} {m.group(2)}", t)
+    t = re.sub(r"\byears?\s+or\s+older\b", "years old or older", t)
     t = re.sub(r"\btwice\b", "2 times", t)
     t = re.sub(r"\bthrice\b", "3 times", t)
     t = re.sub(r"\bonce\s+(?=(?:a|an|per|every|each|in)\b)", "1 times ", t)
@@ -909,6 +1035,16 @@ def extract_quantities(text: str) -> list[Quantity]:
         num = float(m.group("num").replace(",", ""))
         stem = _stem_token(noun)
         out.append(Quantity(num, "n:" + stem, m.group(0), m.start(), stem))
+    for q in out:
+        q.end = q.start + len(q.raw)
+        q.bound, q.absorbed = _bound_for(t, q.start, q.end)
+        # Clause = text between ; : and Chinese ，；：。 — English commas also
+        # separate list items ("on 5332, 5348, ... 5405 MHz ... exceeding"),
+        # so they do not end the scope of "No station may".
+        c0 = max([t.rfind(c, 0, q.start) for c in ";:，；：。"] + [-1]) + 1
+        c1 = min([i for i in (t.find(c, q.end) for c in ";:，；：。") if i >= 0] + [len(t)])
+        clause = t[c0:c1]
+        q.clause_prohibits = any(m.polarity == "pro" for m in modal_clauses(clause))
     out.sort(key=lambda q: q.start)
     return out
 
@@ -991,16 +1127,50 @@ def _checked_kind(kind: str) -> bool:
     return kind in _NUMBER_KINDS or kind.startswith("n:")
 
 
+_FLIP = {"gt": "le", "ge": "lt", "lt": "ge", "le": "gt"}
+
+
+def effective_bound(q: Quantity, sent: Sent) -> str | None:
+    """Direction a quantity is allowed in: "No station may transmit ... exceeding 1.5 kW"
+    allows <= 1.5 kW (le). A negation inside the bound phrase ("must not exceed")
+    is already part of the direction and is not applied twice."""
+    if q.bound is None:
+        return None
+    if q.clause_prohibits and not q.absorbed:
+        return _FLIP[q.bound]
+    return q.bound
+
+
+def _family(bound: str | None) -> str | None:
+    return None if bound is None else ("upper" if bound in {"le", "lt"} else "lower")
+
+
+def _bound_reversed(q: Quantity, cs: Sent, matches: list[tuple[Quantity, Sent]]) -> Quantity | None:
+    """An official quantity with the same value whose limit points the other way,
+    when no same-value official quantity agrees with the claimed direction."""
+    qf = _family(effective_bound(q, cs))
+    if qf is None or not matches:
+        return None
+    fams = [(_family(effective_bound(p, o)), p) for p, o in matches]
+    if any(f is None or f == qf for f, _ in fams):
+        return None
+    return fams[0][1]
+
+
 def check_numbers(official: str, claimed: str) -> list[str]:
-    """Each claimed quantity must match the official quantity of the same kind and unit
-    in the official sentence it is drawn from (Bug 1, round 5).
+    """Each claimed quantity must match the official quantity of the same kind
+    in the official sentence it is drawn from, value and limit direction
+    (Bug 1 round 5; bound direction round 5b).
 
     * aligned sentence (claim mostly copies one official sentence): a quantity
-      whose unit also appears there must equal one of those values, unless the
-      same value+unit is in another official sentence the claim also draws on;
+      of a kind stated there must equal one of those values (same unit first,
+      unit-converted for typed kinds), unless the same value is in another
+      related official sentence;
     * paraphrase: a duration / power / age / count-of-times quantity must exist
-      in an official sentence about the same subject (>= 2 shared content
-      tokens) that states the same kind and unit.
+      in the official text if an official sentence about the same subject
+      (>= 2 shared content tokens) states that kind and unit;
+    * when the value matches, its limit direction (at least / at most /
+      exceeding / below / 不超过 / 年满 / 未满 ...) must not point the other way.
     """
     reasons: list[str] = []
     off_rows = _sent_rows(official)
@@ -1020,17 +1190,33 @@ def check_numbers(official: str, claimed: str) -> list[str]:
                 peers = [p for p in best.quantities if p.kind == q.kind and p.unit == q.unit] or (
                     [p for p in best.quantities if p.kind == q.kind] if q.kind in _TYPED_KINDS else [])
                 if peers:
-                    if any(same(p) for p in best.quantities):
-                        continue
-                    # Same value in another official sentence on a shared term
-                    # ("35 questions" in the element list vs the pass-mark sentence).
-                    if any(same(p) for o in related for p in o.quantities):
+                    matches = [(p, best) for p in best.quantities if same(p)]
+                    if not matches:
+                        # Same value in another official sentence on a shared term
+                        # ("35 questions" in the element list vs the pass-mark sentence).
+                        matches = [(p, o) for o in related for p in o.quantities if same(p)]
+                    if matches:
+                        rev = _bound_reversed(q, cs, matches)
+                        if rev is not None:
+                            reasons.append(
+                                f"limit direction reversed: '{q.raw}' ({effective_bound(q, cs)}) vs "
+                                f"official '{rev.raw}' ({effective_bound(rev, matches[0][1])})"
+                            )
                         continue
                     reasons.append(
                         f"number contradicts official text: '{q.raw}' vs official "
                         f"'{peers[0].raw}' in the same sentence"
                     )
                     continue
+            matches = [(p, o) for o in partners for p in o.quantities if same(p)]
+            if matches:
+                rev = _bound_reversed(q, cs, matches)
+                if rev is not None:
+                    reasons.append(
+                        f"limit direction reversed: '{q.raw}' ({effective_bound(q, cs)}) vs "
+                        f"official '{rev.raw}' ({effective_bound(rev, matches[0][1])})"
+                    )
+                continue
             if q.kind not in _TYPED_KINDS:
                 continue
             subj = [o for o in partners
@@ -1045,10 +1231,106 @@ def check_numbers(official: str, claimed: str) -> list[str]:
     return reasons
 
 
+# Antonym pairs for limits stated without a number ("must use the minimum power").
+_ANTONYMS = [
+    ("minimum", "maximum"), ("minimal", "maximal"), ("lowest", "highest"),
+    ("smallest", "largest"), ("least", "most"),
+    ("最小", "最大"), ("最低", "最高"), ("至少", "至多"), ("最少", "最多"), ("以上", "以下"),
+]
+
+
+def _has_word(text: str, w: str) -> bool:
+    if _CJK.search(w):
+        return w in text
+    return re.search(rf"\b{re.escape(w)}\b", text, re.I) is not None
+
+
+def check_antonyms(official: str, claimed: str) -> list[str]:
+    """minimum vs maximum (最小 vs 最大 ...) in a claim drawn from one official sentence."""
+    reasons: list[str] = []
+    off_rows = _sent_rows(official)
+    for cs in _sent_rows(claimed):
+        best, shared, _ = _align(cs, off_rows)
+        if best is None or not _aligned(cs, shared):
+            continue
+        for a, b in _ANTONYMS:
+            for x, y in ((a, b), (b, a)):
+                if (_has_word(cs.text, x) and not _has_word(cs.text, y)
+                        and _has_word(best.text, y) and not _has_word(best.text, x)):
+                    reasons.append(f"limit word reversed: '{x}' vs official '{y}'")
+    return reasons
+
+
 @dataclass
 class Modal:
-    polarity: str          # pro / oblig / perm
-    predicate: str | None  # stemmed verb after the modal, if any
+    polarity: str            # opt / pro / oblig / perm
+    predicate: str | None    # main verb the modal governs, if found
+    keys: frozenset = frozenset()  # predicate match keys (EN: verb stem; ZH: bigram candidates)
+
+
+def _verb_stem(word: str) -> str:
+    """transmitting / transmitted / transmits -> transmit; operating -> operat."""
+    w = _stem_token(word.lower())
+    if len(w) > 4 and w[-1] == w[-2] and w[-1] not in "ls":
+        w = w[:-1]
+    if len(w) > 5 and w.endswith("e"):
+        w = w[:-1]
+    return w
+
+
+def _pred_match(a: Modal, b: Modal) -> bool:
+    if not a.keys or not b.keys:
+        return False
+    if a.keys & b.keys:
+        return True
+    # English stems: "operat" vs "operate", "notif" vs "notify".
+    return any(len(x) >= 4 and len(y) >= 4 and (x.startswith(y) or y.startswith(x))
+               for x in a.keys for y in b.keys if x.isascii() and y.isascii())
+
+
+# Chinese adverbials between a modal and its verb: 在十日内 / 于…前 / 自…起 / 按照…规定.
+_ZH_ADVERBIAL = re.compile(
+    r"^(?:(?:在|于|自|从|至)[^，。；、,;]{0,12}?(?:以内|之内|之前|之后|以前|以后|期间|内|前|后|时|起|止|中)"
+    r"|(?:按照|依照|根据|依据|按|依)[^，。；、,;]{0,12}?(?:规定|要求|标准|程序|办法)"
+    r"|(?:及时|立即|尽快|如实|依法|统一|另行|再|先|也|均|都|亦))+"
+)
+_ZH_PREP = set("向对与给由经把将同和跟替为")
+
+
+def _zh_predicate(after: str) -> tuple[str | None, frozenset]:
+    tail = re.split(r"[，。；、,;：:！？]", after.strip(), maxsplit=1)[0][:16]
+    m = _ZH_ADVERBIAL.match(tail)
+    if m:
+        tail = tail[m.end():]
+    cjk = re.match(r"[\u4e00-\u9fff]+", tail)
+    if not cjk or len(cjk.group(0)) < 2:
+        return None, frozenset()
+    run = cjk.group(0)
+    if run[0] in _ZH_PREP:
+        # 向主管部门报告: the verb is somewhere after the object; compare by bigrams.
+        grams = frozenset(run[i:i + 2] for i in range(1, len(run) - 1))
+        return run[-2:], grams
+    return run[:2], frozenset({run[:2]})
+
+
+def _en_predicate(text: str, start: int, end: int, lex: Lexicon) -> str | None:
+    phrase = text[start:end].strip()
+    after = text[end:end + 80]
+    # Passive / gerund forms: "is prohibited from transmitting", "permitted to transmit",
+    # "not required to notify".
+    pm = re.match(r"\s*(?:from|to)\s+([A-Za-z][A-Za-z'-]*)", after)
+    if pm and re.search(r"(permit(?:s|ted)?|allow(?:s|ed)?|authoriz(?:es|ed)|prohibit(?:s|ed)?|"
+                        r"forbid(?:s|den)?|required(?:\s+to)?|obligated\s+to|not\s+required)$", phrase, re.I):
+        return _verb_stem(pm.group(1))
+    if re.search(r"(permit(?:s|ted)|allow(?:s|ed)|authoriz(?:es|ed)|prohibit(?:s|ed)?|forbid(?:s|den)?|"
+                 r"requires?\s+that|required|necessary|mandatory|obligatory|optional)$", phrase, re.I):
+        return None  # nominal / passive form without a verb: compared at sentence level
+    for w in re.findall(r"[A-Za-z][A-Za-z'-]*", after)[:4]:
+        wl = w.lower()
+        if wl in lex.skip_after_modal or (wl.endswith("ly") and len(wl) > 5 and not wl.endswith("ply")):
+            continue
+        return _verb_stem(wl)
+    return None
 
 
 def modal_clauses(sent: str, lex: Lexicon | None = None) -> list[Modal]:
@@ -1056,33 +1338,26 @@ def modal_clauses(sent: str, lex: Lexicon | None = None) -> list[Modal]:
     text = sent or ""
     found: list[tuple[int, int, str]] = []
     masked = text
-    for pol, pat in (("pro", lex.prohibit), ("oblig", lex.oblige), ("perm", lex.permit)):
+    for pol, pat in (("opt", lex.optional), ("pro", lex.prohibit), ("oblig", lex.oblige), ("perm", lex.permit)):
         for m in pat.finditer(masked):
             found.append((m.start(), m.end(), pol))
         masked = pat.sub(lambda m: " " * len(m.group(0)), masked)
     out = []
     for start, end, pol in sorted(found):
-        after = text[end:end + 60]
-        pred = None
         if lex is ZH:
-            m = re.match(r"\s*([\u4e00-\u9fff]{2})", after)
-            pred = m.group(1) if m else None
+            pred, keys = _zh_predicate(text[end:end + 40])
         else:
-            for w in re.findall(r"[A-Za-z][A-Za-z'-]*", after)[:4]:
-                wl = w.lower()
-                if wl in lex.skip_after_modal or (wl.endswith("ly") and len(wl) > 5 and not wl.endswith("ply")):
-                    continue
-                if wl in {"not", "never"}:
-                    continue
-                pred = _stem_token(wl)
-                break
-            # Passive / nominal forms ("is permitted", "requires that", "prohibits")
-            # carry no verb predicate; they are compared at sentence level.
-            if re.search(r"(permit(?:s|ted)|allow(?:s|ed)|authoriz(?:es|ed)|prohibit(?:s|ed)?|forbid(?:s|den)?|requires?\s+that)$",
-                         text[start:end].strip(), re.I):
-                pred = None
-        out.append(Modal(pol, pred))
+            pred = _en_predicate(text, start, end, lex)
+            keys = frozenset({pred}) if pred else frozenset()
+        out.append(Modal(pol, pred, keys))
     return out
+
+
+# Pairs of deontic polarities that contradict each other on the same predicate.
+# may vs "need not" is compatible (both leave the act optional).
+_CONTRA_PAIRS = [{"pro", "perm"}, {"perm", "oblig"}, {"pro", "oblig"}, {"oblig", "opt"}, {"pro", "opt"}]
+# Without a shared predicate only these are compared sentence-wide.
+_SENTENCE_PAIRS = [{"pro", "perm"}, {"oblig", "opt"}]
 
 
 def check_polarity(official: str, claimed: str) -> list[str]:
@@ -1114,15 +1389,17 @@ def check_polarity(official: str, claimed: str) -> list[str]:
         for cm in cmods:
             if not cm.predicate:
                 continue
-            same_pred = [om for om in omods if om.predicate == cm.predicate]
+            same_pred = [om for om in omods if _pred_match(om, cm)]
             if not same_pred or any(om.polarity == cm.polarity for om in same_pred):
+                continue
+            if not any({om.polarity, cm.polarity} in _CONTRA_PAIRS for om in same_pred):
                 continue
             if (cexc or oexc) and "pro" in {cm.polarity, same_pred[0].polarity}:
                 continue  # "no X may ... except Y" vs "Y may ..." is a restatement
             # Another official sentence about the same thing with the claimed polarity.
             if any(
                 len(cs.tokens & s.tokens) >= 3 and any(
-                    om.predicate == cm.predicate and om.polarity == cm.polarity for om in m)
+                    _pred_match(om, cm) and om.polarity == cm.polarity for om in m)
                 for s, m, _ in off
             ):
                 continue
@@ -1137,14 +1414,16 @@ def check_polarity(official: str, claimed: str) -> list[str]:
         # 2) Whole sentence: single polarity each, strongly aligned.
         cp = {m.polarity for m in cmods}
         op = {m.polarity for m in omods}
-        if len(cp) != 1 or len(op) != 1 or cp == op or cexc or oexc:
+        if len(cp) != 1 or len(op) != 1 or cp == op:
             continue
-        if cp | op != {"pro", "perm"}:
-            # Without a shared predicate only permitted vs prohibited is compared.
-            # may vs must needs the same verb ("may apply" vs "must be filed" is
-            # not a reversal); pro vs oblig is often a restatement
-            # ("shall not operate within 1 km" vs "must stay 1 km away").
+        if cp | op not in _SENTENCE_PAIRS:
+            # Without a shared predicate only permitted vs prohibited and required
+            # vs not-required are compared. may vs must needs the same verb ("may
+            # apply" vs "must be filed" is not a reversal); pro vs oblig is often a
+            # restatement ("shall not operate within 1 km" vs "must stay 1 km away").
             continue
+        if (cexc or oexc) and "pro" in cp | op:
+            continue  # "no X may ... except Y" vs "Y may ..." is a restatement
         if not ((shared >= 3 and jacc >= 0.3) or (contained and jacc >= 0.25)):
             continue
         (opol,) = op
@@ -1162,7 +1441,7 @@ def check_polarity(official: str, claimed: str) -> list[str]:
     return reasons
 
 
-_POL_NAME = {"pro": "prohibited", "oblig": "must/shall", "perm": "may/permitted"}
+_POL_NAME = {"pro": "prohibited", "oblig": "must/shall", "perm": "may/permitted", "opt": "not required"}
 
 
 _NEGATED_QUANT = re.compile(r"\b(?:rather than|instead of|not|no|without)\b[^.;]*$|并非|不是|而不是", re.I)
@@ -1192,6 +1471,11 @@ def check_quantifiers(official: str, claimed: str) -> list[str]:
             if re.search(r"\b(?:the|its|their|his|her|an)\s*$", s[max(0, m.start() - 6):m.start()], re.I):
                 continue
             c_start = max(s.rfind(":", 0, m.start()), s.rfind(";", 0, m.start()), s.rfind("：", 0, m.start())) + 1
+            # A "because / since" clause is a reason, not the rule: its modal
+            # does not govern the quantifier ("No X are required because all
+            # limits are stated directly").
+            for sub in re.finditer(r"\b(?:because|since|as)\b|因为|由于", s[:m.start()], re.I):
+                c_start = max(c_start, sub.end())
             c_end_m = re.search(r"[:;：；]", s[m.end():])
             clause = s[c_start: m.end() + (c_end_m.start() if c_end_m else len(s))]
             if not modal_clauses(clause, lex):
@@ -1258,11 +1542,40 @@ def _official_acronyms(official_src: str) -> set[str]:
             if m.group(1) not in _ACRO_IGNORE and not re.fullmatch(r"[IVX]+", m.group(1))}
 
 
+def _check_claimed_table(official_allocs: list[dict], claimed: str) -> list[str]:
+    if not any(l.count("|") >= 3 for l in claimed.splitlines()):
+        return []
+    reasons: list[str] = []
+    for c in _extract_table_allocations(claimed):
+        cands = [
+            o for o in official_allocs
+            if _band_eq(o.get("band"), c.get("band")) and o.get("region") == c.get("region")
+            and (not c.get("license_class") or not o.get("license_class")
+                 or o.get("license_class") == c.get("license_class"))
+        ]
+        where = f"{c.get('license_class') or ''} {c.get('band')} column {c.get('region')}".strip()
+        if not cands:
+            continue
+        if c.get("empty"):
+            if not any(o.get("empty") for o in cands):
+                reasons.append(f"table cell {where} left empty but official cell has an allocation")
+        elif not any(_alloc_range_equal(c, o) for o in cands):
+            reasons.append(
+                f"table cell {where} {c['raw_lo']:g}–{c['raw_hi']:g} contradicts the official cell"
+            )
+    return reasons
+
+
 def check_allocations(official: str, claimed: str) -> list[str]:
     """Frequency ranges bound to the same license class / band / ITU region(s)."""
     reasons: list[str] = []
     official_allocs = _extract_table_allocations(official)
-    answer_allocs = _extract_prose_allocations(claimed)
+    # Table rows in the answer (e.g. a copied band plan) are compared cell by
+    # cell; only the prose is read as free-text ranges (round 5b: the gold
+    # table scored against itself must pass).
+    prose = "\n".join(l for l in claimed.splitlines() if l.count("|") < 3)
+    reasons += _check_claimed_table(official_allocs, claimed)
+    answer_allocs = _extract_prose_allocations(prose)
     bound_spans = set()
     for ans in answer_allocs:
         regions = ans.get("regions") or [None]
@@ -1327,6 +1640,7 @@ def regulation_contradictions(
     if not lexical_match:
         reasons += check_section(official_src, claimed)
     reasons += check_numbers(official_n, claimed)
+    reasons += check_antonyms(official_n, claimed)
     reasons += check_allocations(official_n, claimed)
     reasons += check_polarity(official_n, claimed)
     reasons += check_quantifiers(official_n, claimed)

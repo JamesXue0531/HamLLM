@@ -608,8 +608,13 @@ def score_record(
     *,
     spice_status: str = "na",
     spice_notes: str = "",
+    contradiction_client=None,
 ) -> dict:
     """Shared official verdict used by every assemble() script.
+
+    contradiction_client: optional second-stage model check (round 5b),
+    used only for regulation seeds when HAMLLM_MODEL_CONTRADICTION=1.
+    Default None keeps every verdict unchanged.
 
     Covers gold_match, the Part 97 gold policy, strict_check, Python
     recomputation, fabricated 97.xxx citations, judge_error, and
@@ -745,7 +750,7 @@ def score_record(
     audit.append(f"steps_state={computed['steps_state']}")
     audit.append(f"script_verdict={verdict}")
 
-    return {
+    result = {
         "agrees": agrees,
         "gold_policy": gold_policy,
         "contradictions": contradictions,
@@ -773,6 +778,11 @@ def score_record(
         "script_reasons": computed["reasons"]
         + (["gold aspect unsure"] if gold_unsure and "gold aspect unsure" not in computed["reasons"] else []),
     }
+    if contradiction_client is not None and is_regulation_seed(seed):
+        from model_contradiction import apply_second_stage
+
+        apply_second_stage(result, official_regulation_text(seed), answer, expl, contradiction_client)
+    return result
 
 
 def judge_step_list(judge: dict | None) -> list[dict]:

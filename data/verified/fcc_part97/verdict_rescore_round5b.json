@@ -1,0 +1,154 @@
+{
+  "round": "5b",
+  "reason": "Round 5b generic regulation checks (测试工程师 r5 probe items 1-5, review r5 items a-d): limit-direction binding (at least/at most/exceeding/below, 至少/至多/不超过/低于/年满/未满), minimum/maximum antonyms, optional polarity (not required / 无须 / 不必 / 不需要), passive 'prohibited from V-ing', Chinese 只能/仅能, Chinese predicate after adverbials, cell-by-cell comparison of tables in the answer, focused coverage for faithful short paraphrases (claim precision >= 0.6; 0.45 threshold unchanged). Model second stage disabled. Offline rescore from saved judges.",
+  "status": "round 6 review needs James's personal approval; local only, not pushed",
+  "offline": true,
+  "api_called": false,
+  "model_second_stage": "disabled (HAMLLM_MODEL_CONTRADICTION unset, no client)",
+  "key_fact_coverage_threshold": 0.45,
+  "before": {
+    "open": {
+      "by_pool": {
+        "technician": {
+          "attempted": 409,
+          "verified": 406,
+          "unsure": 0,
+          "fail": 3
+        },
+        "general": {
+          "attempted": 423,
+          "verified": 416,
+          "unsure": 0,
+          "fail": 7
+        },
+        "extra": {
+          "attempted": 599,
+          "verified": 592,
+          "unsure": 0,
+          "fail": 7
+        },
+        "part97": {
+          "attempted": 90,
+          "verified": 89,
+          "unsure": 0,
+          "fail": 1
+        }
+      },
+      "totals": {
+        "attempted": 1521,
+        "verified": 1503,
+        "unsure": 0,
+        "fail": 18
+      }
+    },
+    "closed": {
+      "by_pool": {
+        "extra": {
+          "attempted": 30,
+          "verified": 26,
+          "unsure": 0,
+          "fail": 4
+        },
+        "part97": {
+          "attempted": 20,
+          "verified": 4,
+          "unsure": 3,
+          "fail": 13
+        },
+        "general": {
+          "attempted": 15,
+          "verified": 14,
+          "unsure": 0,
+          "fail": 1
+        },
+        "technician": {
+          "attempted": 15,
+          "verified": 15,
+          "unsure": 0,
+          "fail": 0
+        }
+      },
+      "totals": {
+        "attempted": 80,
+        "verified": 59,
+        "unsure": 3,
+        "fail": 18
+      }
+    }
+  },
+  "after": {
+    "open": {
+      "by_pool": {
+        "technician": {
+          "attempted": 409,
+          "verified": 406,
+          "unsure": 0,
+          "fail": 3
+        },
+        "general": {
+          "attempted": 423,
+          "verified": 416,
+          "unsure": 0,
+          "fail": 7
+        },
+        "extra": {
+          "attempted": 599,
+          "verified": 592,
+          "unsure": 0,
+          "fail": 7
+        },
+        "part97": {
+          "attempted": 90,
+          "verified": 89,
+          "unsure": 0,
+          "fail": 1
+        }
+      },
+      "totals": {
+        "attempted": 1521,
+        "verified": 1503,
+        "unsure": 0,
+        "fail": 18
+      }
+    },
+    "closed": {
+      "by_pool": {
+        "extra": {
+          "attempted": 30,
+          "verified": 26,
+          "unsure": 0,
+          "fail": 4
+        },
+        "part97": {
+          "attempted": 20,
+          "verified": 4,
+          "unsure": 3,
+          "fail": 13
+        },
+        "general": {
+          "attempted": 15,
+          "verified": 14,
+          "unsure": 0,
+          "fail": 1
+        },
+        "technician": {
+          "attempted": 15,
+          "verified": 15,
+          "unsure": 0,
+          "fail": 0
+        }
+      },
+      "totals": {
+        "attempted": 80,
+        "verified": 59,
+        "unsure": 3,
+        "fail": 18
+      }
+    }
+  },
+  "n_changed": 0,
+  "changed": [],
+  "n_gold_policy_only_changed": 0,
+  "gold_policy_only_changed": [],
+  "rescored_at": "2026-11-20 19:00 America/New_York"
+}

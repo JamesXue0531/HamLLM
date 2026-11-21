@@ -318,3 +318,59 @@ Tests: 155 passed, 2 xfailed (existing). 测试工程师's regression file 15/15
 
 另有 1 条只改了 gold_policy、判定不变：闭卷 `97.305-a-v` 仍 fail（fabrication），gold_policy contradiction → unsure。清单：`data/verified/fcc_part97/verdict_rescore_round5.json`（脚本 `scripts/rescore_round5.py`）。
 One gold_policy-only change: closed `97.305-a-v` stays fail (fabrication). Report: `data/verified/fcc_part97/verdict_rescore_round5.json`.
+
+**离线重判 5b — 通用法规检查补丁 / Offline rescore 5b — generic regulation follow-up（2026-11-20，America/New_York，基于 `eb6f811`，未推送 / not pushed）：**
+处理测试工程师第 5 轮探针（1–5）和第 5 轮评审必改项 (a)–(d)。**第 6 轮评审需要 James 本人批准。** 离线，未调用任何 API；作者说明只写在这里和提交信息里，不改 `REVIEW.md`。
+Fixes 测试工程师's round-5 probe (items 1–5) and review round 5 must-fix items (a)–(d). **A round-6 review needs James's personal approval.** Offline, no API calls. Author notes live here and in the commit message; `REVIEW.md` is untouched.
+
+- 限定方向：每个数量都带上方向（at least / at most / no more than / exceeding / below / under / 至少 / 至多 / 不超过 / 不少于 / 以上 / 以下 / 低于 / 年满 / 未满），和对齐的官方同值数量比方向；"No station may … exceeding X" 这种只在同一分句里有禁止词时才翻转（英文逗号不算分句，中文逗号算）。minimum↔maximum、最小↔最大 等反义词另查。
+  Bound direction: each quantity carries a direction that is compared with the same-value official quantity. A prohibition flips an unnegated bound only inside the same clause (English list commas do not end a clause; Chinese ，does). minimum↔maximum style antonyms are checked separately.
+- 否定义务：新增"可选"极性（is not required / need not / 无须 / 无需 / 不必 / 不需要）；可选、必须、禁止、允许之间任何翻转都算矛盾。97.215 "is not required"→"is required" 判 fail。
+  Negated obligation: new "optional" polarity; any flip across optional / required / prohibited / permitted is a contradiction.
+- 被动语态："is prohibited from transmitting" / "is permitted to transmit" 取 transmit 作谓语，和 "may transmit" 比较。
+  Passive voice: the verb after "prohibited from / permitted to / required to" is the predicate.
+- 中文"只能 / 仅能 / 仅可"按允许处理：官方"不得发送广告"、答案"只能发送广告"判 fail。
+  Chinese 只能 / 仅能 count as permission, so they contradict 不得.
+- 中文谓语：跳过"在…内 / 前 / 后""按照…规定""及时"等状语和"向 / 对 / 由…"介词短语，取真正的动词："应当在十日内报告"对"可以报告"判 fail。
+  Chinese predicate: adverbials and prepositional phrases are skipped, so the real verb is compared.
+- 金标准自检：答案里的管道表格逐格比较（同频段、同区域、同执照类别），不再当散文范围读；全部 90 个 Part 97 种子的原文金标准对自身都 verified，并加了不变量测试。改一个表格单元格仍判 fail。
+  Gold self-check: pipe tables in the answer are compared cell by cell. All 90 Part 97 gold answers verify against themselves (invariant test); changing one cell fails.
+- 短意译覆盖率：答案自身至少 60% 的实词和数字出自官方原文（"忠实度"）时，覆盖率改按答案对齐到的官方句子计算；0.45 阈值不变。97.509 的短意译从 0.09 变为通过。闭卷 97.513 / 97.109 / 97.21-i-c / 97.311 这类泛泛综述的忠实度 ≤ 0.35，仍按整节算，判定不变。
+  Short paraphrases: when ≥ 60% of the answer's own content words and numbers come from the official text, coverage is measured on the official sentences it aligns to. The 0.45 threshold is unchanged. Vague closed summaries have precision ≤ 0.35 and keep whole-section coverage.
+- 重判中发现并修掉 2 个误报（加了回归测试）：英文频率列表中的逗号截断了 "No station may" 的作用范围；"because all limits…" 里的 all 被当成 only/all 主张。
+  Two false positives found during the rescore were fixed, with regression tests.
+
+**模型第二阶段（默认关闭）/ Model second stage (disabled by default)：** `scripts/model_contradiction.py`。只对脚本已判 pass 的法规记录，问评审模型"答案是否与官方原文矛盾"，要求返回 JSON `{"contradicts": "yes|no", "span": "<答案原文引文>"}`。yes 且引文确实出自答案 → fail；yes 但引文找不到、无法解析或调用出错 → unsure；no → 不变。接口不绑定厂商（默认 deepseek-v4-pro，可换 Gemini 的 OpenAI 兼容接口）；需同时设置 `HAMLLM_MODEL_CONTRADICTION=1` 并显式传入 client 才运行，`score_record` 不传 client 时结果与之前完全相同。密钥只从环境变量读。单测只用模拟客户端（14 条），没有真实调用。
+For regulation records the script passes, ask a judge model for a JSON yes/no plus a quoted span. yes with a span found in the answer → fail; unquoted yes, unparseable reply or client error → unsure; no → unchanged. Provider-agnostic; runs only with `HAMLLM_MODEL_CONTRADICTION=1` and an explicit client, so default verdicts are unchanged. Mocked-client tests only.
+
+费用估算（`scripts/estimate_second_stage_cost.py`，deepseek-v4-pro，$0.66 / $1.98 每百万 token，1 USD = 7.15 CNY，输出按上限 120 token 算）：
+Cost estimate (deepseek-v4-pro, $0.66 / $1.98 per 1M tokens, output at the 120-token cap):
+
+| 范围 Scope | 记录 Records | 输入 Input tokens | 输出上限 Output max | USD | CNY |
+| --- | --- | --- | --- | --- | --- |
+| Part 97 当前通过 current passes（开卷 89 + 闭卷 4） | 93 | 136,116 | 11,160 | 0.11 | 0.80 |
+| 中文预计 Chinese projected（90 种子 + 假设 300 条题库法规题，各开卷 + 闭卷，全按通过算） | 780 | 764,177 | 93,600 | 0.69 | 4.93 |
+| 合计 Total | 873 | 900,293 | 104,760 | 0.80 | 5.73 |
+
+中文题库法规题数量（300）是假设，未核实。The 300 CN corpus regulation items are an unverified assumption.
+
+测试：全部 297 通过、2 xfail（原有）。原有测试文件都没改（`test_part97_regressions.py` 15、`test_assemble_parity.py` 16、`test_fcc_gold_match.py` 20、`test_regulation_generic.py` 38，全绿）。新增 `tests/test_regulation_r5b.py` 128 条（中英文都经 `score_record` + 全 pass 评委，断言不 verified；含 90 个种子的金标准不变量）和 `tests/test_model_contradiction.py` 14 条。测试工程师探针 33/33 OK。
+Tests: 297 passed, 2 xfailed (existing). No existing test file changed. New: 128 round-5b tests (EN + CN through `score_record` with an all-pass judge; gold invariant over 90 seeds) and 14 mocked second-stage tests. Probe: 33/33 OK.
+
+| 集合 Set | 第 5 轮后 After r5（已跑 / 通过 / 不确定 / 失败） | 第 5b 轮后 After r5b |
+| --- | --- | --- |
+| 开卷合计 Open total | 1521 / 1503 / 0 / 18 | 1521 / 1503 / 0 / 18 |
+| 开卷 Part 97 | 90 / 89 / 0 / 1 | 90 / 89 / 0 / 1 |
+| 闭卷合计 Closed total | 80 / 59 / 3 / 18 | 80 / 59 / 3 / 18 |
+| 闭卷 Part 97 | 20 / 4 / 3 / 13 | 20 / 4 / 3 / 13 |
+| 考试题库 Exam pools | 不变 unchanged | 不变 unchanged |
+
+判定变化 0 条，gold_policy 变化 0 条。43 条开卷 Part 97 记录的审计字段 `key_fact_coverage` 变高（聚焦覆盖率），它们都是 lexical_match，判定不受影响。清单：`data/verified/fcc_part97/verdict_rescore_round5b.json`（脚本 `scripts/rescore_round5b.py`）。
+0 verdict changes, 0 gold_policy changes. 43 open Part 97 records show a higher audit `key_fact_coverage` (focused coverage); all are lexical matches, so verdicts are unaffected.
+
+已知限制 / Known limits:
+- 主体互换（FCC↔VEC 这类"谁来做"）仍查不出，留给模型第二阶段。Actor swaps (FCC↔VEC) are still not caught; left to the model second stage.
+- 方向只在官方同值数量上比较；答案换了数值又换方向时按"数字矛盾"报。Direction is compared only for same-value quantities.
+- 忠实度 0.6 是新阈值，只用 Part 97 数据定的；中文语料要重新核对。The 0.6 precision gate was tuned on Part 97 only.
+- 中文词表很小，尚未在真实中文法规语料上跑过。The Chinese lexicon is small and untested on a real Chinese regulation corpus.
+- `scripts/run_fcc_part97.py`、`common.py` 和旧的 `rescore_round5.py` 把路径写死成 `/workspace/hamllm`；`rescore_round5b.py` 改为使用脚本所在的仓库。Old scripts hard-code `/workspace/hamllm`; the 5b rescore uses its own checkout.
