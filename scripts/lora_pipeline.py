@@ -46,27 +46,59 @@ from lora_guards import (  # noqa: E402
 )
 
 SCRIPTS = Path(__file__).resolve().parent
+DEFAULT_OUT = "data/train_runs/lora_qwen3_8b"
+DEFAULT_SMOKE_OUT = "data/train_runs/lora_qwen3_8b_smoke"
 
 
 def build_steps(args, python: str) -> list[tuple[str, list[str]]]:
-    common = ["--start-time", args.start_time, "--cap-cny", str(args.cap_cny)]
-    train = [python, str(SCRIPTS / "lora_train.py"), *common, "--rate", str(args.rate),
-             "--out", args.out, "--epochs", str(args.epochs), "--poweroff-on-exit", "no",
-             "--model", args.model]
+    budget = [
+        "--start-time", args.start_time,
+        "--rate", str(args.rate),
+        "--cap-cny", str(args.cap_cny),
+        "--margin-cny", str(args.margin_cny),
+    ]
     if args.max_hours is not None:
-        train += ["--max-hours", str(args.max_hours)]
+        budget += ["--max-hours", str(args.max_hours)]
     if args.poweroff_cmd:
-        train += ["--poweroff-cmd", args.poweroff_cmd]
+        budget += ["--poweroff-cmd", args.poweroff_cmd]
+    if getattr(args, "no_poweroff", False):
+        budget += ["--no-poweroff"]
+
+    check_cmd = [python, str(SCRIPTS / "holdout.py"), "check"]
+    if getattr(args, "crac_raw", ""):
+        check_cmd += ["--raw", args.crac_raw]
+
+    train = [
+        python, str(SCRIPTS / "lora_train.py"), *budget,
+        "--out", args.out, "--epochs", str(args.epochs),
+        "--poweroff-on-exit", "no", "--model", args.model,
+    ]
+    if getattr(args, "crac_raw", ""):
+        train += ["--crac-raw", args.crac_raw]
+    if getattr(args, "batch_size", None) is not None:
+        train += ["--batch-size", str(args.batch_size)]
+    if getattr(args, "grad_accum", None) is not None:
+        train += ["--grad-accum", str(args.grad_accum)]
+    if getattr(args, "lora_r", None) is not None:
+        train += ["--lora-r", str(args.lora_r)]
+    if getattr(args, "lora_alpha", None) is not None:
+        train += ["--lora-alpha", str(args.lora_alpha)]
     if args.smoke_steps:
         train += ["--smoke-steps", str(args.smoke_steps)]
+
     steps = [
-        ("holdout_check", [python, str(SCRIPTS / "holdout.py"), "check"]),
+        ("holdout_check", check_cmd),
         ("train", train),
     ]
     if not args.smoke_steps:
-        evaluate = [python, str(SCRIPTS / "lora_eval.py"), "run", "--start-time", args.start_time,
-                    "--cap-cny", str(args.cap_cny), "--adapter", str(Path(args.out) / "adapter"),
-                    "--out-dir", args.eval_out, "--model", args.model]
+        evaluate = [
+            python, str(SCRIPTS / "lora_eval.py"), "run", *budget,
+            "--adapter", str(Path(args.out) / "adapter"),
+            "--out-dir", args.eval_out, "--model", args.model,
+            "--batch-size", str(getattr(args, "eval_batch_size", 8)),
+        ]
+        if getattr(args, "crac_raw", ""):
+            evaluate += ["--crac-raw", args.crac_raw]
         steps.append(("eval", evaluate))
     return steps
 
@@ -77,7 +109,7 @@ def run_pipeline(args, runner=subprocess.run, arm=arm_watchdog, python: str = sy
     guard = CostGuard(start, rate_cny_per_hour=args.rate, cap_cny=args.cap_cny,
                       margin_cny=args.margin_cny, max_hours=args.max_hours,
                       poweroff_cmd=args.poweroff_cmd,
-                      poweroff=not args.no_poweroff_at_end and not smoke)
+                      poweroff=not args.no_poweroff and not args.no_poweroff_at_end and not smoke)
     if guard.should_stop():
         raise SystemExit(f"refusing to start: {guard.stopped_reason}")
     log_dir = Path(args.log_dir)
@@ -121,20 +153,31 @@ def parse_args(argv: list[str] | None = None):
     p.add_argument("--margin-cny", type=float, default=SAFETY_MARGIN_CNY)
     p.add_argument("--max-hours", type=float, default=None)
     p.add_argument("--epochs", type=float, default=2)
-    p.add_argument("--out", default="data/train_runs/lora_qwen3_8b")
+    p.add_argument("--out", default=None,
+                   help="run output dir (default: data/train_runs/lora_qwen3_8b, or *_smoke with --smoke-steps)")
     p.add_argument("--eval-out", default="reports/lora_eval")
     p.add_argument("--log-dir", default="data/train_runs/logs")
     p.add_argument("--model", default="Qwen/Qwen3-8B",
                    help="base model id or local path, passed to train and eval")
+    p.add_argument("--crac-raw", default="", help="optional path to gitignored crac-all.txt")
+    p.add_argument("--batch-size", type=int, default=None, help="per-device train batch size")
+    p.add_argument("--grad-accum", type=int, default=None, help="gradient accumulation steps")
+    p.add_argument("--lora-r", type=int, default=None, help="LoRA rank")
+    p.add_argument("--lora-alpha", type=int, default=None, help="LoRA alpha")
+    p.add_argument("--eval-batch-size", type=int, default=8, help="eval generation batch size (e.g. 32 on H100/A100)")
     p.add_argument("--smoke-steps", type=int, default=0,
                    help="pass through to lora_train.py; skip eval and do not power off at end")
     p.add_argument("--poweroff-cmd", default=None)
+    p.add_argument("--no-poweroff", action="store_true",
+                   help="disable shutdown commands in train/eval/pipeline (e.g. Colab)")
     p.add_argument("--no-poweroff-at-end", action="store_true")
-    p.add_argument("--no-watchdog", action="store_true", help="tests only")
+    p.add_argument("--no-watchdog", action="store_true", help="skip detached OS shutdown watchdog (tests / Colab)")
     p.add_argument("--dry-run", action="store_true", help="validate and print the steps, run nothing")
     args = p.parse_args(argv)
     if args.smoke_steps < 0:
         p.error("--smoke-steps must be >= 0")
+    if args.out is None:
+        args.out = DEFAULT_SMOKE_OUT if args.smoke_steps else DEFAULT_OUT
     return args
 
 

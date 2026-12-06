@@ -33,6 +33,9 @@ VERSION = "holdout_v1"
 RANDOM_SEED = 20261120
 FRACTION = 0.10
 NGRAM_N = 8
+# Chinese is tokenized per character; 18 CJK tokens approximates 7-8 English words
+# and prevents false-positive flags on shared regulatory phrases (review round 9 #2).
+CN_NGRAM_N = 18
 # Official open-book verified FCC+Part 97 records after dropping holdout items.
 # 1,503 open verified minus 141 holdout-derived verified records.
 EXPECTED_OPEN_TRAIN_COUNT = 1362
@@ -303,22 +306,29 @@ def normalize_text(text: object) -> str:
 def tokenize(text: object) -> list[str]:
     tokens: list[str] = []
     for tok in normalize_text(text).split():
-        parts = re.findall(r"[\u4e00-\u9fff]|[^\u4e00-\u9fff]+", tok)
-        for part in parts:
+        for part in re.findall(r"[\u4e00-\u9fff]|[^\u4e00-\u9fff]+", tok):
             part = part.strip()
-            if not part:
-                continue
-            if re.fullmatch(r"[\u4e00-\u9fff]", part):
-                tokens.append(part)
-            else:
+            if part:
                 tokens.append(part)
     return tokens
 
 
-def ngrams(tokens: list[str], n: int = NGRAM_N) -> set[tuple[str, ...]]:
-    if len(tokens) < n:
+def _is_cjk_heavy(tokens: list[str]) -> bool:
+    if not tokens:
+        return False
+    cjk = sum(1 for t in tokens if len(t) == 1 and "\u4e00" <= t <= "\u9fff")
+    return cjk / len(tokens) >= 0.4
+
+
+def ngram_size(tokens: list[str]) -> int:
+    return CN_NGRAM_N if _is_cjk_heavy(tokens) else NGRAM_N
+
+
+def ngrams(tokens: list[str], n: int | None = None) -> set[tuple[str, ...]]:
+    k = ngram_size(tokens) if n is None else n
+    if len(tokens) < k:
         return set()
-    return {tuple(tokens[i : i + n]) for i in range(len(tokens) - n + 1)}
+    return {tuple(tokens[i : i + k]) for i in range(len(tokens) - k + 1)}
 
 
 def parse_ncvec_source_text(text: str) -> tuple[str, list[str]]:
@@ -432,8 +442,6 @@ def build_content_index(spec: dict | None = None, crac_raw: Path | None = None) 
             if stem:
                 _add_text_to_index(index, stem, label)
                 index.n_stems += 1
-            for choice in choices:
-                _add_text_to_index(index, choice, label + ":" + choice[:20])
             if stem and choices:
                 _add_text_to_index(index, " ".join([stem] + choices), label + ":all")
     else:

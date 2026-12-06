@@ -64,6 +64,10 @@ def test_extract_letters(text, want):
     ("A or B", ""),
     ("Answer: B/C", ""),
     ("答案：B 或 C", ""),
+    ("Answer: A, B and C are all valid.", "ABC"),
+    ("Neither A nor B", ""),
+    ("Answer: Neither A nor B", ""),
+    ("The answer is neither B nor C.", ""),
     ("Answer: B, C and D", "BCD"),
     ("Answer: B, A is wrong because …", "B"),
     ("Answer: B and A dipole is not involved", "B"),
@@ -189,3 +193,53 @@ def test_all_verified_open_records_format():
         msgs = lf.record_to_messages(rec, seeds)
         n_mc += msgs[2]["content"].startswith("Answer: ")
     assert n_mc == 1273
+
+
+def test_remap_zh_choice_letters_protects_tech_and_remaps_choices():
+    # A->C, B->A, C->D, D->B
+    mapping = {"A": "C", "B": "A", "C": "D", "D": "B"}
+    # Single-choice: protect license classes, AB class amp, units, DAC/DC/AC, physical segments & pins
+    text1 = (
+        "适用 A/B/C 类，单管 B 类或 AB 类放大器，缩写 DC 对应英文 Direct Current，"
+        "AC6HY 前缀为 AC，DAC 采样率，电流 2 A，温度 25 C，Bn = B × K，A 段和 D 端。"
+        "正确答案为 A，选项 B、D 表述错误，故选 A。"
+    )
+    out1 = lf.remap_zh_choice_letters(text1, mapping, old_key="A")
+    for keep in (
+        "适用 A/B/C 类", "B 类", "AB 类", "缩写 DC", "前缀为 AC",
+        "DAC 采样率", "2 A", "25 C", "Bn = B × K", "A 段", "D 端",
+    ):
+        assert keep in out1
+    assert "正确答案为 C" in out1
+    assert "选项 A、B 表述错误" in out1
+    assert "故选 C。" in out1
+
+    # Multi-choice: remap A+B+C=ABC and 答案 AB
+    text2 = "适用 A/B 类。选项为 A、B、C，组合为 A+B+C=ABC，排除 D 项。"
+    out2 = lf.remap_zh_choice_letters(text2, mapping, old_key="ABC")
+    assert "适用 A/B 类" in out2
+    assert "选项为 A、C、D" in out2
+    assert "组合为 A+C+D=ACD" in out2
+    assert "排除 B 项" in out2
+
+
+def test_crac_train_shuffling_eliminates_a_bias():
+    train_path = ROOT / "data/train/cn_corpus_v1.jsonl"
+    seed_path = ROOT / "data/seeds/cn_crac.jsonl"
+    if not (train_path.exists() and seed_path.exists()):
+        pytest.skip("local CRAC train/seed files not present")
+    seeds = {s["id"]: s for s in holdout.load_jsonl(seed_path)}
+    recs = holdout.load_jsonl(train_path)
+    counts: Counter[str] = Counter()
+    for rec in recs:
+        if rec.get("type") != "exam":
+            continue
+        msgs = lf.record_to_messages(rec, seeds)
+        k = lf.extract_letters(msgs[2]["content"])
+        if len(k) == 1:
+            counts[k] += 1
+    total = sum(counts.values())
+    assert total > 500
+    for letter in "ABCD":
+        share = counts[letter] / total
+        assert 0.20 <= share <= 0.30, f"CRAC train single-choice gold {letter} share={share:.3f} out of [0.20, 0.30]"

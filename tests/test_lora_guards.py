@@ -590,3 +590,43 @@ def test_pipeline_rejects_negative_smoke_steps():
     with pytest.raises(SystemExit):
         lp.parse_args(["--start-time", start, "--smoke-steps", "-1"])
 
+
+def test_pipeline_smoke_isolates_default_out_dir():
+    import lora_pipeline as lp
+
+    start = str(int(datetime.now(timezone.utc).timestamp()) - 60)
+    real_args = lp.parse_args(["--start-time", start])
+    smoke_args = lp.parse_args(["--start-time", start, "--smoke-steps", "2"])
+    custom_args = lp.parse_args(["--start-time", start, "--smoke-steps", "2", "--out", "custom/dir"])
+    assert real_args.out == lp.DEFAULT_OUT
+    assert smoke_args.out == lp.DEFAULT_SMOKE_OUT
+    assert smoke_args.out != real_args.out
+    assert custom_args.out == "custom/dir"
+
+
+def test_pipeline_forwards_budget_and_colab_flags():
+    import lora_pipeline as lp
+
+    start = str(int(datetime.now(timezone.utc).timestamp()) - 60)
+    args = lp.parse_args([
+        "--start-time", start,
+        "--rate", "10.0", "--cap-cny", "50.0", "--margin-cny", "5.0", "--max-hours", "4.0",
+        "--no-poweroff", "--crac-raw", "/tmp/crac-all.txt",
+        "--batch-size", "16", "--grad-accum", "1", "--lora-r", "32", "--lora-alpha", "64",
+        "--eval-batch-size", "32",
+    ])
+    steps = {name: cmd for name, cmd in lp.build_steps(args, "py")}
+    assert steps["holdout_check"][-2:] == ["--raw", "/tmp/crac-all.txt"]
+    for step_name in ("train", "eval"):
+        cmd = steps[step_name]
+        assert cmd[cmd.index("--rate") + 1] == "10.0"
+        assert cmd[cmd.index("--cap-cny") + 1] == "50.0"
+        assert cmd[cmd.index("--margin-cny") + 1] == "5.0"
+        assert cmd[cmd.index("--max-hours") + 1] == "4.0"
+        assert "--no-poweroff" in cmd
+        assert cmd[cmd.index("--crac-raw") + 1] == "/tmp/crac-all.txt"
+    assert steps["train"][steps["train"].index("--batch-size") + 1] == "16"
+    assert steps["train"][steps["train"].index("--lora-r") + 1] == "32"
+    assert steps["eval"][steps["eval"].index("--batch-size") + 1] == "32"
+
+

@@ -37,6 +37,7 @@ INSTRUCTION_MULTI = (
 )
 OPEN_INSTRUCTION = "Answer the question, then explain briefly."
 EVAL_SHUFFLE_SEED = 20261120
+TRAIN_SHUFFLE_SEED = 20261206
 
 
 class FormatError(ValueError):
@@ -144,19 +145,19 @@ def shuffle_choices(item_id: str, choices: list[str], key: str,
 # Strict parsing of a model reply
 # ---------------------------------------------------------------------------
 
-# One letter group, A–D uppercase, not part of a word ("C-class", "A dipole").
+# One letter group, A–D uppercase, not part of a word or hyphenated token ("C-class", "A1").
 _GROUP = r"[\(（]?([A-D]{1,4})(?![A-Za-z0-9\-])[\)）]?"
 # A further letter joined by a comma / "and" / 和 counts only if it is itself
-# followed by the end, punctuation or another joiner ("Answer: B, A is wrong"
-# stays B; "Answer: B and C" is BC). A newline never joins letters.
+# followed by the end, punctuation, plural "are"/均/都, or another joiner
+# ("Answer: B, A is wrong" stays B; "Answer: A, B and C are all valid." is ABC).
 _JOIN = re.compile(
     r"[ \t]*(?:,|，|、|&|和|及|以及|\band\b)[ \t]*" + _GROUP
-    + r"(?=[ \t]*(?:$|[,，、&.。;；!)）\n]|\band\b|和|及))",
+    + r"(?=[ \t]*(?:$|[,，、&.。;；!)）\n]|\b(?:and|are)\b|和|及|均|都))",
     re.M,
 )
 _FIRST = re.compile(r"[ \t]*\**" + _GROUP)
-# "A or B", "A/B", "A 或 B" right after the letters → ambiguous.
-_OR = re.compile(r"[ \t]*(?:\bor\b|或者|或|/)[ \t]*[\(（]?[A-D](?![A-Za-z0-9\-])")
+# "A or B", "neither A nor B", "A/B", "A 或 B" right after the letters → ambiguous.
+_OR = re.compile(r"[ \t]*(?:(?i:\bor\b|\bnor\b)|或者|或|/)[ \t]*[\(（]?[A-D](?![A-Za-z0-9\-])")
 # Leading format required by training: "Answer: X" / "**Answer:** X" / "答案：X".
 _LEAD_RE = re.compile(r"^\**[ \t]*(?i:answer|正确答案|答案)[ \t]*\**[ \t]*[:：][ \t]*\**")
 # Anywhere: "answer is C", "the answer B", "correct choice is A", "答案是 C".
@@ -165,7 +166,7 @@ _MARKER_RE = re.compile(
 )
 # Reply that ends with a bare choice letter: "…, so D", "Bad …; C", "(B)."
 _TRAILING_RE = re.compile(r"(?:^|[\s;,:；，：(（])[\(（]?([A-D])[\)）]?[\.。!]?\s*$")
-_TRAILING_OR_RE = re.compile(r"[A-D][\)）]?[ \t]*(?:\bor\b|或者|或|/)[ \t]*[\(（]?[A-D][\)）]?[\.。!]?\s*$")
+_TRAILING_OR_RE = re.compile(r"[A-D][\)）]?[ \t]*(?:(?i:\bor\b|\bnor\b)|或者|或|/)[ \t]*[\(（]?[A-D][\)）]?[\.。!]?\s*$")
 # Reply that is only the letter(s): "B", "(C)", "AC", "B."
 _BARE_RE = re.compile(r"^\s*[\(（]?([A-D]{1,4})[\)）]?[\.。]?\s*$")
 AMBIGUOUS = None  # sentinel returned by _letters_at
@@ -263,18 +264,188 @@ def parse_ncvec_seed(seed: dict) -> tuple[str, list[str], str]:
     return stem, choices, key
 
 
-def record_to_messages(rec: dict, seeds: dict[str, dict]) -> list[dict]:
+def parse_crac_seed(seed: dict) -> tuple[str, list[str], str]:
+    """(official stem, official choices, gold letters) from a CRAC seed."""
+    text = str(seed.get("source_text") or "")
+    stem_parts: list[str] = []
+    choices: list[str] = []
+    key = ""
+    mode: str | None = None
+    for line in text.splitlines():
+        if line.startswith("题干："):
+            mode = "stem"
+            stem_parts = [line[3:].strip()]
+        elif re.match(r"^[A-Da-d]\.\s*", line):
+            mode = "choice"
+            choices.append(re.sub(r"^[A-Da-d]\.\s*", "", line).strip())
+        elif line.startswith("正确答案："):
+            mode = None
+            m = re.match(r"^正确答案：\s*([A-Da-d]{1,4})(?:[。.]|\s|$)", line)
+            if m:
+                key = normalize_key(m.group(1))
+        elif line.startswith("官方题目"):
+            mode = None
+        elif mode == "stem":
+            stem_parts.append(line.strip())
+        elif mode == "choice" and choices:
+            choices[-1] = (choices[-1] + " " + line.strip()).strip()
+    stem = " ".join(p for p in stem_parts if p)
+    if not stem or len(choices) != 4:
+        raise FormatError(f"{seed.get('id')}: expected stem + 4 CRAC choices, got {len(choices)}")
+    if not key:
+        raise FormatError(f"{seed.get('id')}: missing '正确答案：X' line in CRAC source_text")
+    return stem, choices, key
+
+
+_ZH_PROTECT_PATTERNS = (
+    # License classes: 适用 A/B/C 类, A/B/C 类, A/B 类, B/C 类
+    re.compile(r"(?:适用(?:类别)?|类别)\s*(?:A/B/C|A/B|B/C)(?:\s*类)?"),
+    re.compile(r"(?<![A-Za-z0-9])(?:A/B/C|A/B|B/C)(?:\s*类)?(?![A-Za-z0-9])"),
+    # Amplifier / license classes: A 类, B 类, C 类, D 类, AB 类, Class A/B/AB/C/D
+    re.compile(r"(?<![A-Za-z0-9])(?:AB|[A-D])\s*类"),
+    re.compile(r"(?i)\bclass\s*(?:AB|[A-D])\b"),
+    # Technical acronyms that consist solely of letters A-D
+    re.compile(r"(?<![A-Za-z0-9])(?:DAC|CAD|BAD|CAB|DAB)(?![A-Za-z0-9])"),
+    # AC / DC electrical & callsign prefix terms
+    re.compile(
+        r"(?:缩写|前缀|呼号|交流|直流|电源|电压|电流|耦合|分量|供电|信号|偏置|电阻|负载|测试)"
+        r"\s*(?:为|是)?\s*(?:AC|DC)(?![A-Za-z0-9])"
+    ),
+    re.compile(
+        r"(?<![A-Za-z0-9])(?:AC|DC)\s*"
+        r"(?:电源|电压|电流|信号|分量|耦合|供电|交流|直流|对应|表示|是英文|属于|，属于|、DC|、AC|/DC|/AC)"
+    ),
+    # Callsigns, emission codes, electrical units, and formulas (e.g. 5A, F2B, 2 A, 25 C, 25 °C, B×K)
+    re.compile(r"(?<=\d)\s*[A-D](?![A-Za-z0-9])"),
+    re.compile(r"°\s*C\b"),
+    re.compile(r"(?<![A-Za-z0-9+])[A-D]\s*[=＝≈<>≥≤×÷*/](?![A-D]{2,4}(?![A-Za-z0-9]))"),
+    re.compile(r"[=＝≈<>≥≤×÷*/]\s*[A-D](?![A-Za-z0-9+])"),
+    # Physical antenna segments (A 段 / B 段 / C 段) and flip-flop pins (D 端 / 输入端 D)
+    re.compile(r"(?<![A-Za-z0-9])[A-D]\s*(?:段|端)(?![A-Za-z0-9])"),
+    re.compile(r"(?:输入端|输出端|触发器)\s*[A-D](?![A-Za-z0-9])"),
+)
+
+
+def remap_zh_choice_letters(text: str, old_to_new: dict[str, str], old_key: str) -> str:
+    """Remap choice-letter references (A-D / AB / A+B+C) inside a Chinese CRAC
+    explanation after shuffling choices, while preserving license classes
+    (A/B/C 类, AB 类), technical abbreviations (AC, DC, DAC), units (2 A, 25 C),
+    formulas (Bn = B × K), and physical labels (A 段, D 端)."""
+    if not text or all(k == v for k, v in old_to_new.items()):
+        return text
+
+    placeholders: list[str] = []
+
+    def _hold(val: str) -> str:
+        idx = len(placeholders)
+        placeholders.append(val)
+        return f"\x00H{idx}\x00"
+
+    work = text
+    for pat in _ZH_PROTECT_PATTERNS:
+        work = pat.sub(lambda m: _hold(m.group(0)), work)
+
+    def _map_combo(letters_str: str) -> str:
+        return "".join(sorted(old_to_new[ch] for ch in letters_str))
+
+    is_multi = len(normalize_key(old_key)) > 1
+
+    # 1. Plus-joined choice sums like A+B+C=ABC or A+B (multi-choice only so
+    #    physical segment sums like trapped-dipole A+B+C in MC1 stay intact).
+    if is_multi:
+        def _repl_plus(m: re.Match) -> str:
+            atoms = m.group(1).split("+")
+            mapped = sorted(old_to_new[a] for a in atoms)
+            res = "+".join(mapped)
+            if m.group(2):
+                res += "=" + "".join(mapped)
+            return _hold(res)
+
+        work = re.sub(
+            r"(?<![A-Za-z0-9])([A-D](?:\+[A-D]){1,3})(?:=([A-D]{2,4}))?(?![A-Za-z0-9])",
+            _repl_plus,
+            work,
+        )
+
+    # 2. Multi-letter choice keys (2-4 distinct letters in A-D).
+    def _repl_multi(m: re.Match) -> str:
+        tok = m.group(1)
+        if len(set(tok)) != len(tok):
+            return _hold(tok)
+        if not is_multi and tok in {"AC", "DC", "BCD"}:
+            before = work[max(0, m.start() - 6):m.start()]
+            if not re.search(r"(?:答案|选项|正确|选|组合|即|：|:)\s*$", before):
+                return _hold(tok)
+        return _hold(_map_combo(tok))
+
+    work = re.sub(r"(?<![A-Za-z0-9])([A-D]{2,4})(?![A-Za-z0-9])", _repl_multi, work)
+
+    # 3. Separated pure choice-letter lists (e.g. A、B、C -> sorted remapped letters).
+    def _repl_list(m: re.Match) -> str:
+        sep = m.group(2)
+        parts = [p.strip() for p in m.group(1).split(sep)]
+        if all(len(p) == 1 and p in old_to_new for p in parts) and len(set(parts)) == len(parts):
+            return _hold(sep.join(sorted(old_to_new[p] for p in parts)))
+        return m.group(0)
+
+    work = re.sub(
+        r"(?<![A-Za-z0-9])([A-D](?:([、,，])\s*[A-D]){1,3})(?!\s*[《“\"\.\(（A-Za-z0-9])",
+        _repl_list,
+        work,
+    )
+
+    # 4. Remaining standalone single choice letters A-D.
+    work = re.sub(
+        r"(?<![A-Za-z0-9])([A-D])(?![A-Za-z0-9])",
+        lambda m: _hold(old_to_new[m.group(1)]),
+        work,
+    )
+
+    for idx, val in enumerate(placeholders):
+        work = work.replace(f"\x00H{idx}\x00", val)
+    return work
+
+
+_INLINE_ZH_CHOICES_RE = re.compile(
+    r"(?:(?:请从(?:下列|以下)(?:选项|四项|各项)?中选出[^：:]*|请判断|选项(?:为|如下)?)?[：:]\s*)?"
+    r"A[\.．]\s*.+?B[\.．]\s*.+?C[\.．]\s*.+?D[\.．]\s*.+$",
+    re.S,
+)
+
+
+def _strip_inline_zh_choices(question: str) -> str:
+    """Remove redundant inline 'A. ... B. ... C. ... D. ...' option listings
+    embedded at the end of a rewritten Chinese question, because
+    ``format_mc_user`` appends the (shuffled) choices right below it."""
+    m = _INLINE_ZH_CHOICES_RE.search(question)
+    if not m:
+        return question
+    cleaned = question[:m.start()].rstrip(" ：:，,；;")
+    return cleaned if cleaned else question
+
+
+def record_to_messages(rec: dict, seeds: dict[str, dict], *,
+                       shuffle_crac: bool = True,
+                       train_shuffle_seed: int = TRAIN_SHUFFLE_SEED) -> list[dict]:
     """One verified training record -> chat messages in the shared format.
 
     Exam records: the (rewritten) question + the official choices of the
-    seed in official order, assistant ``Answer: X`` + explanation, where X
-    is the seed's official 'Correct choice' letter. The generated answer is
+    seed, assistant ``Answer: X`` + explanation, where X is the seed's
+    official 'Correct choice' / '正确答案' letter(s). The generated answer is
     a paraphrase, so the letter is only used when the verifier recorded
     ``verdicts.gold_match is True`` (answer matches the official key);
     otherwise the record is rejected (FormatError), never trained with a
-    guessed letter. Official order is kept for training because the
-    generated explanations refer to official letters ("choice C").
-    Regulation records have no choices and use the open template.
+    guessed letter.
+
+    For NCVEC (English), official choice order is already balanced across A-D
+    and kept as-is. For CRAC (Chinese), the official pool lists the correct
+    answer first in ~100% of single-choice items (A) and ~98% of multi-choice
+    items (AB / ABC), which causes severe A-position shortcut overfitting if
+    left unshuffled. When ``shuffle_crac=True`` (default), CRAC choices are
+    deterministically shuffled per record id with ``train_shuffle_seed``, the
+    gold key is remapped, and choice-letter references in ``explanation`` are
+    remapped to match. Regulation / circuit / propagation records use the open
+    template.
     """
     rtype = rec.get("type")
     question = (rec.get("question") or rec.get("stem") or "").strip()
@@ -286,8 +457,18 @@ def record_to_messages(rec: dict, seeds: dict[str, dict]) -> list[dict]:
             raise FormatError(f"{rec.get('id')}: seed {rec.get('seed_id')!r} not found")
         if (rec.get("verdicts") or {}).get("gold_match") is not True:
             raise FormatError(f"{rec.get('id')}: exam record without gold_match=True")
-        _, choices, key = parse_ncvec_seed(seed)
-        return mc_messages(question, choices, key=key, explanation=expl)
+        src_text = str(seed.get("source_text") or "")
+        is_zh = str(seed.get("lang") or "").startswith("zh") or "正确答案：" in src_text
+        _, choices, key = parse_crac_seed(seed) if is_zh else parse_ncvec_seed(seed)
+        if is_zh and shuffle_crac:
+            question = _strip_inline_zh_choices(question)
+            item_id = str(rec.get("id") or rec.get("seed_id") or question)
+            choices, new_key, order = shuffle_choices(item_id, choices, key, seed=train_shuffle_seed)
+            letters = letters_for(len(choices))
+            old_to_new = {letters[old_i]: letters[new_i] for new_i, old_i in enumerate(order)}
+            expl = remap_zh_choice_letters(expl, old_to_new, key)
+            key = new_key
+        return mc_messages(question, choices, key=key, explanation=expl, multi=(len(key) > 1))
     return open_messages(question, answer, expl)
 
 

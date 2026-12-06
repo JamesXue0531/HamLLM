@@ -86,15 +86,26 @@ def load_train_records(paths: list[Path], root: Path = ROOT) -> list[dict]:
     return rows
 
 
-def load_seeds() -> dict[str, dict]:
-    return {s["id"]: s for s in holdout.load_jsonl(holdout.NCVEC_SEEDS)}
+def load_seeds(root: Path | None = None) -> dict[str, dict]:
+    base = Path(root) if root is not None else ROOT
+    out: dict[str, dict] = {}
+    for rel in ("data/seeds/fcc_part97.jsonl", "data/seeds/cn_crac.jsonl"):
+        p = base / rel
+        if p.exists():
+            for s in holdout.load_jsonl(p):
+                out[s["id"]] = s
+    if not out and holdout.NCVEC_SEEDS.exists():
+        for s in holdout.load_jsonl(holdout.NCVEC_SEEDS):
+            out[s["id"]] = s
+    return out
 
 
-def build_examples(records: list[dict], seeds: dict[str, dict]) -> tuple[list[list[dict]], dict]:
+def build_examples(records: list[dict], seeds: dict[str, dict],
+                   crac_raw: Path | None = None) -> tuple[list[list[dict]], dict]:
     """Shared-format messages for every record; drop prompts whose added
     official choices overlap holdout text. Raises if any record cannot be
     formatted (no silent letter guessing)."""
-    index = holdout.build_content_index()
+    index = holdout.build_content_index(crac_raw=crac_raw)
     keys = holdout.holdout_keys()
     examples, dropped, errors = [], [], []
     for rec in records:
@@ -113,10 +124,21 @@ def build_examples(records: list[dict], seeds: dict[str, dict]) -> tuple[list[li
         raise TrainDataError(f"{len(errors)} records could not be formatted: {errors[:3]}")
     if not examples:
         raise TrainDataError("no training examples after formatting")
+    mc_gold_dist: dict[str, int] = {}
+    crac_single_gold_dist: dict[str, int] = {}
+    for rec, msgs in zip((r for r in records if r.get("id") not in set(dropped)), examples):
+        content = msgs[-1]["content"]
+        if content.startswith("Answer: "):
+            key = lora_format.extract_letters(content)
+            mc_gold_dist[key] = mc_gold_dist.get(key, 0) + 1
+            if str(rec.get("seed_id") or "").startswith("cn-crac-") and len(key) == 1:
+                crac_single_gold_dist[key] = crac_single_gold_dist.get(key, 0) + 1
     stats = {
         "n_records": len(records),
         "n_examples": len(examples),
         "n_mc": sum(1 for m in examples if m[-1]["content"].startswith("Answer: ")),
+        "mc_gold_dist": dict(sorted(mc_gold_dist.items())),
+        "crac_single_gold_dist": dict(sorted(crac_single_gold_dist.items())),
         "dropped_choice_overlap_with_holdout": dropped,
     }
     return examples, stats
@@ -216,10 +238,11 @@ def prepare(root: Path, start_time: str | None, args) -> tuple[list[list[dict]],
     )
     if guard.should_stop(step=0):
         raise SystemExit(f"refusing to start: {guard.stopped_reason}")
-    require_holdout_clean(root)
+    crac_raw = Path(args.crac_raw) if getattr(args, "crac_raw", "") else None
+    require_holdout_clean(root, crac_raw=crac_raw)
     files = list_train_files(root)
     records = load_train_records(files, root)
-    examples, stats = build_examples(records, load_seeds())
+    examples, stats = build_examples(records, load_seeds(root), crac_raw=crac_raw)
     return examples, stats, guard, files
 
 
@@ -238,6 +261,13 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
                         "unless --poweroff-on-exit yes is given)")
     p.add_argument("--epochs", type=float, default=DEFAULT_EPOCHS)
     p.add_argument("--lr", type=float, default=2e-4)
+    p.add_argument("--batch-size", type=int, default=PER_DEVICE_BATCH,
+                   help="per-device train batch size (default 8)")
+    p.add_argument("--grad-accum", type=int, default=GRAD_ACCUM,
+                   help="gradient accumulation steps (default 2)")
+    p.add_argument("--lora-r", type=int, default=LORA_R, help="LoRA rank (default 16)")
+    p.add_argument("--lora-alpha", type=int, default=LORA_ALPHA, help="LoRA alpha (default 16)")
+    p.add_argument("--crac-raw", default="", help="optional path to gitignored crac-all.txt")
     p.add_argument("--max-seq", type=int, default=MAX_SEQ)
     p.add_argument("--packing", action="store_true", help="pack examples (only with flash-attention)")
     p.add_argument("--rate", type=float, default=RATE_CNY_PER_HOUR)
@@ -254,6 +284,10 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     args = p.parse_args(argv)
     if args.smoke_steps < 0:
         p.error("--smoke-steps must be >= 0")
+    if args.batch_size <= 0 or args.grad_accum <= 0:
+        p.error("--batch-size and --grad-accum must be > 0")
+    if args.lora_r <= 0 or args.lora_alpha <= 0:
+        p.error("--lora-r and --lora-alpha must be > 0")
     if args.cpu:
         args.backend = "peft"
         args.no_poweroff = True
@@ -275,6 +309,8 @@ def poweroff_on_exit(args) -> bool:
 
 def load_model(args):
     """(model, tokenizer) with LoRA attached."""
+    lora_r = getattr(args, "lora_r", LORA_R)
+    lora_alpha = getattr(args, "lora_alpha", LORA_ALPHA)
     if args.backend == "unsloth":
         from unsloth import FastLanguageModel  # type: ignore
 
@@ -282,7 +318,7 @@ def load_model(args):
             args.model, max_seq_length=args.max_seq, dtype=None, load_in_4bit=False,
         )
         model = FastLanguageModel.get_peft_model(
-            model, r=LORA_R, lora_alpha=LORA_ALPHA, lora_dropout=0.0,
+            model, r=lora_r, lora_alpha=lora_alpha, lora_dropout=0.0,
             target_modules=list(TARGET_MODULES), bias="none",
             use_gradient_checkpointing="unsloth", random_state=SEED,
         )
@@ -295,7 +331,7 @@ def load_model(args):
     dtype = torch.float32 if args.cpu else torch.bfloat16
     model = AutoModelForCausalLM.from_pretrained(args.model, **dtype_kwarg(dtype))
     model = get_peft_model(model, LoraConfig(
-        r=LORA_R, lora_alpha=LORA_ALPHA, lora_dropout=0.0, bias="none",
+        r=lora_r, lora_alpha=lora_alpha, lora_dropout=0.0, bias="none",
         target_modules=list(TARGET_MODULES), task_type="CAUSAL_LM",
     ))
     return model, tokenizer
@@ -334,9 +370,14 @@ def train(argv: list[str] | None = None) -> int:
     if not out.is_absolute():
         out = root / out
     out.mkdir(parents=True, exist_ok=True)
+    per_device_batch = getattr(args, "batch_size", PER_DEVICE_BATCH)
+    grad_accum = getattr(args, "grad_accum", GRAD_ACCUM)
+    lora_r = getattr(args, "lora_r", LORA_R)
+    lora_alpha = getattr(args, "lora_alpha", LORA_ALPHA)
     meta = {
         **stats, "files": [str(f) for f in files], "base_model": args.model, "backend": args.backend,
-        "lora_r": LORA_R, "lora_alpha": LORA_ALPHA, "max_seq": args.max_seq, "epochs": args.epochs,
+        "lora_r": lora_r, "lora_alpha": lora_alpha, "batch_size": per_device_batch, "grad_accum": grad_accum,
+        "max_seq": args.max_seq, "epochs": args.epochs,
         "packing": args.packing, "start": guard.start.isoformat(), "rate": guard.rate, "cap_cny": guard.cap,
         "guard_deadline": guard.deadline().isoformat(), "max_hours": guard.max_hours,
     }
@@ -366,7 +407,7 @@ def train(argv: list[str] | None = None) -> int:
         texts = render_texts(tokenizer, examples)
         lengths = [len(tokenizer(t, add_special_tokens=False)["input_ids"]) for t in texts]
         n_seq = packed_sequences(lengths, args.max_seq) if args.packing else len(texts)
-        exp = expected_steps(n_seq, PER_DEVICE_BATCH, GRAD_ACCUM, args.epochs)
+        exp = expected_steps(n_seq, per_device_batch, grad_accum, args.epochs)
         cap = step_cap(exp)  # 2 × expected: the planned schedule must fit under it
         guard.max_steps = min(cap, args.smoke_steps) if args.smoke_steps else cap
         meta.update(n_tokens=sum(lengths), packed_sequences_est=n_seq, expected_steps=exp,
@@ -376,7 +417,7 @@ def train(argv: list[str] | None = None) -> int:
         config_fields = {f.name for f in dataclasses.fields(SFTConfig)}
         cfg = SFTConfig(**sft_config_kwargs(
             config_fields, out=out, epochs=args.epochs, lr=args.lr, on_cpu=args.cpu, max_seq=args.max_seq,
-            packing=args.packing,
+            packing=args.packing, per_device_batch=per_device_batch, grad_accum=grad_accum,
         ))
         trainer_params = set(inspect.signature(SFTTrainer.__init__).parameters)
         callback_cls = make_guard_callback(TrainerCallback, guard, save_adapter, cap)

@@ -52,9 +52,9 @@ EXPECTED_N = {
 # Identical for base and adapter; passed verbatim to generate().
 DECODING = {"max_new_tokens": 128, "do_sample": False, "num_beams": 1}
 CHAT_TEMPLATE_KWARGS = {"enable_thinking": False}
-NOTE_ZH = "CRAC 为中文题库，本次 LoRA 试训的语料只有英文；中文准确率只作对照，不能解释为中文训练效果。"
-NOTE_EN = ("CRAC items are Chinese, and this LoRA trial trains on English only. "
-           "CRAC accuracy is a transfer check, not a Chinese-training result.")
+NOTE_ZH = "四库留出集对比评测（英文 NCVEC Technician / General / Extra 与中文 CRAC 2025），选项按固定种子均匀打乱并重映射标准答案。"
+NOTE_EN = ("Four-pool holdout evaluation (English NCVEC Technician / General / Extra and Chinese CRAC 2025); "
+           "choices are deterministically balanced/shuffled with remapped gold keys.")
 EXIT_DATA = 2
 EXIT_BUDGET = 3
 
@@ -299,8 +299,15 @@ def cmd_run(args) -> int:
 
     guard = None
     if not args.cpu:
-        guard = CostGuard(parse_start_time(args.start_time or os.environ.get("LORA_INSTANCE_START")),
-                          cap_cny=args.cap_cny, poweroff=not args.no_poweroff)
+        guard = CostGuard(
+            parse_start_time(args.start_time or os.environ.get("LORA_INSTANCE_START")),
+            rate_cny_per_hour=getattr(args, "rate", 6.8),
+            cap_cny=args.cap_cny,
+            margin_cny=getattr(args, "margin_cny", 3.4),
+            max_hours=getattr(args, "max_hours", None),
+            poweroff_cmd=getattr(args, "poweroff_cmd", None),
+            poweroff=not args.no_poweroff,
+        )
         if guard.should_stop():
             raise SystemExit(f"refusing to start eval: {guard.stopped_reason}")
     items = load_eval_items(ROOT, crac_raw=Path(args.crac_raw) if args.crac_raw else None)
@@ -370,7 +377,11 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--crac-raw", default="")
     r.add_argument("--batch-size", type=int, default=8)
     r.add_argument("--start-time", default="")
+    r.add_argument("--rate", type=float, default=6.8)
     r.add_argument("--cap-cny", type=float, default=60.0)
+    r.add_argument("--margin-cny", type=float, default=3.4)
+    r.add_argument("--max-hours", type=float, default=None)
+    r.add_argument("--poweroff-cmd", default=None)
     r.add_argument("--no-poweroff", action="store_true")
     r.add_argument("--cpu", action="store_true")
     r.add_argument("--smoke-per-pool", type=int, default=0)
