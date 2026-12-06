@@ -72,7 +72,7 @@
 
 | Archive.org 集合 / 条目 ID | 规模 | 内容说明 | 许可说明 | 备注 |
 | --- | --- | --- | --- | --- |
-| **`hamradiomag`** (*Ham Radio Magazine*, 1968–1990) | **269 期 PDF**（4.14 GiB）+ 269 份 `_djvu.txt` | 历史上技术含金量最高的业余无线电硬件/射频工程杂志（振荡器、滤波器、天线、功放、测试仪表） | **Tier C**（历史期刊，本地研究/参考） | **正在全量下载至 `data/raw/ham_radio_magazine/`** |
+| **`hamradiomag`** (*Ham Radio Magazine*, 1968–1990) | **269 期 PDF**（4.14 GiB）+ 269 份 `_djvu.txt` | 历史上技术含金量最高的业余无线电硬件/射频工程杂志（振荡器、滤波器、天线、功放、测试仪表） | **Tier C**（历史期刊，本地研究/参考） | **已完成全量下载与校验**：`data/raw/ham_radio_magazine/`（23 个年份目录，269/269 期 PDF，4.14 GiB，字节数 + `%PDF-` + MD5 全量通过，0 失败，耗时 1073.7s） |
 | **`73-magazine`** (*73 Magazine*, 1960–2003) | **522 期** | Wayne Green 创办的经典业余无线电 DIY 与射频制作月刊 | **Tier C** | https://archive.org/details/73-magazine |
 | **`dlarc-conferences`** | **4,885 项** | TAPR DCC、Microwave Update、QRP 等技术会议论文集 | **Tier C**（含大量开放技术论文） | https://archive.org/details/dlarc-conferences |
 | **`dlarc-fcc`** | **3,992 项** | 美国 FCC 历年与业余无线电相关的公开档案（EDOCS） | **Tier A**（美国联邦政府文件） | https://archive.org/details/dlarc-fcc |
@@ -89,6 +89,6 @@
    - **US Navy NEETS（24 册）** + **Steven Ellingson *Electromagnetics*（Vol 1–2，含 LaTeX）** + **ISED 加拿大题库（TXT）** + **NEC-2 官方手册** + **Wikipedia 业余无线电中英子集**。
 2. **优先攻克当前评测薄弱项（中国规章 + 振荡器）**：
    - **中国规章**：已有的 CRAC / 工信部 67 号令 + 补充 **ITU《无线电规则》2024 中文版**。
-   - **振荡器与模拟射频电路**：**NEETS**（含振荡器/调谐放大器章节）+ **Michael Steer Vol. 5（Amplifiers and Oscillators）** + 正在下载的 ***Ham Radio Magazine* 1968–1990（269 期）**（该杂志以超硬核 VFO / 晶体振荡器 / 低相噪本振 / 滤波器电路设计闻名）。
+   - **振荡器与模拟射频电路**：**NEETS**（含振荡器/调谐放大器章节）+ **Michael Steer Vol. 5（Amplifiers and Oscillators）** + 已完成下载的 ***Ham Radio Magazine* 1968–1990（269 期）**（该杂志以超硬核 VFO / 晶体振荡器 / 低相噪本振 / 滤波器电路设计闻名）。
 3. **关于 `hamradiomag` 的后续文本提取提示**：
    - Internet Archive 同条目下还附带了全部 269 期的预 OCR 文本（`*_djvu.txt`）。如果后续需要做 CPT 语料清洗，既可以用 `scripts/download_ia_hamradiomag.py --include-txt` 一键拉取官方 OCR 文本，也可以对已下载的高清 PDF 用 MinerU / PyMuPDF 重新做更高质量的版面与公式解析。
