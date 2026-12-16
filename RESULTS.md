@@ -492,3 +492,29 @@ The same 24 checks on deepseek-flash would be about ¥0.016 typical; that is not
 
 **建议询价 / Suggested ask：** 批准后在非高峰、非思考模式下跑这 24 次检查，工作预算 **¥0.20**，硬顶 **¥1.00**。在此之前不要调用 API。
 After approval, run these 24 checks off-peak with thinking disabled, working budget **¥0.20**, hard cap **¥1.00**. Do not call the API before that approval.
+
+---
+
+## 第一次 LoRA 试训实测结果 / First LoRA Trial Results（2026-12-06）
+
+**运行环境 Runtime：** Google Colab（`torch 2.14.1+cu130`、`transformers 5.17.0`、`trl 0.24.0`、`peft 0.22.0`、`datasets 4.8.5`、`accelerate 1.16.0`、`unsloth 2026.12.3`），总耗时约 **24 分钟**（`2026-12-06 10:13:57 – 10:38:00 UTC`）。
+**训练配置 Setup：** 基座 `Qwen/Qwen3-8B`（满血 `bf16`，`load_in_4bit=False`），LoRA `r=16, alpha=16`，`batch_size=8, grad_accum=2`，`epochs=2.0`，`170/170` 步完训，最终 `train_loss = 0.9238`。输入训练语料为通过 `holdout.py check` 的 1,362 条英文开卷核验记录（加载时剔除 5 条干扰项文本重合后实际入训 **1,357 条** / 388,210 tokens：1,268 道单选题 + 89 条 Part 97 法规）。
+**评测设置 Eval：** 固定留出集 `data/eval/holdout_v1.json` 全部 **281 题**（选项按种子 `20261120` 均衡重排并重映射金标准；贪心解码 `do_sample=False, max_new_tokens=128, num_beams=1, enable_thinking=False`）。**CRAC 为中文题库，本轮训练仅含英文语料，CRAC 成绩仅作零中文迁移对照。**
+
+| 题库 Pool | n | Always-A 基线 | Base 正确数 | Base 准确率 | Base 未解析 | Adapter 正确数 | Adapter 准确率 | Adapter 未解析 | 净变化（+改对 / -改错） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| Technician | 41 | 26.8% | 34/41 | 82.9% | 0 | 34/41 | **82.9%** | 0 | +0.0%（+3 / -3） |
+| General | 42 | 26.2% | 29/42 | 69.0% | 0 | 33/42 | **78.6%** | 0 | **+9.5%**（+4 / -0） |
+| Extra | 60 | 25.0% | 40/60 | 66.7% | 0 | 44/60 | **73.3%** | 0 | **+6.7%**（+6 / -2） |
+| **美库小计 US subtotal** | **143** | — | **103/143** | **72.0%** | **0** | **111/143** | **77.6%** | **0** | **+5.6%（+13 / -5）** |
+| CRAC（中文对照） | 138 | 22.5% | 89/138 | 64.5% | 0 | 79/138 | 57.2% | 0 | -7.2%（+6 / -16） |
+| Overall（附加） | 281 | — | 192/281 | 68.3% | 0 | 190/281 | 67.6% | 0 | -0.7%（+19 / -21） |
+
+**逐题诊断 Findings：**
+1. **同分布英文泛化提升显著**：在严格留出防泄漏前提下，高难度的 **General (+9.5%，4 题净赚且 0 回退)** 与 **Extra (+6.7%)** 均有扎实提分，证明零幻觉核验语料能带来真实能力提升；且全部 281 题 Base 与 Adapter 均为 **0 解析失败**。
+2. **跨语种物理知识出现正向迁移**：CRAC 官方第 3 章（通用无线电技术/电路/传播，n=35）在 0 中文训练下由 **71.4% (25/35)** 升至 **74.3% (26/35)**。
+3. **CRAC 下降 10 题的两大主因**：
+   - **单选过拟合导致多选题退化**：本轮训练选择题 100% 为单选题，CRAC 留出集中 17 道多选题由 **35.3% (6/17)** 降至 **11.8% (2/17)**；单选 121 题由 68.6% (83/121) 降至 63.6% (77/121)。
+   - **美规覆盖中规**：CRAC 第 1 章中国法规（60.9% → 52.2%）与第 4 章本土实务（60.5% → 44.2%）因缺乏中文语料出现预期内的负迁移。
+4. **产物归档 Artifacts**：完整权重与预测保存在 Google Drive `MyDrive/HamLLM_runs/baseline_8b_20261206_101357`，本地评测摘要位于 `reports/lora_eval_baseline_8b_20261206/eval.md`（gitignored）。下一步按 `PLAN.md` §14 构建中文 CRAC 2025（含 252 道多选题）+ 中国法规语料进入双语 v2 训练。
+

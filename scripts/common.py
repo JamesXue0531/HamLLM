@@ -513,6 +513,36 @@ def numeric_checks(seed: dict, text: str) -> tuple[str, list[str]]:
     return ("pass" if failed == 0 else "fail"), notes
 
 
+def _cjk_ratio(a: str, b: str) -> float:
+    A = {ch for ch in a if "\u4e00" <= ch <= "\u9fff"}
+    B = {ch for ch in b if "\u4e00" <= ch <= "\u9fff"}
+    if not A:
+        return 0.0
+    return len(A & B) / len(A)
+
+
+def _extract_multi_answer_letters(answer: str) -> str:
+    """Extract explicit choice letters from a multi-choice answer field, or ''."""
+    import lora_format as lf
+
+    s = lf._clean(answer)
+    if not s:
+        return ""
+    got = lf.extract_letters(s)
+    if got:
+        return got
+    # Bare separated letters: "A、C", "A, C", "A和C", or "AC。A. ...；C. ..."
+    m = re.match(r"^\s*([A-D](?:[ \t]*(?:[,，、&和及]|\band\b)[ \t]*[A-D])*|[A-D]{2,4})(?=\s*(?:[。.]|$))", s)
+    if m:
+        letters = re.findall(r"[A-D]", m.group(1))
+        return "".join(sorted(set(letters)))
+    # Bulleted/chained choices like "A. ...；C. ..."
+    chained = re.findall(r"(?:^|[；;\n])\s*([A-D])\.", s)
+    if chained:
+        return "".join(sorted(set(chained)))
+    return ""
+
+
 def gold_agrees(seed: dict, answer: str, explanation: str) -> bool:
     text = f"{answer}\n{explanation}"
     if seed.get("gold_values"):
@@ -522,17 +552,23 @@ def gold_agrees(seed: dict, answer: str, explanation: str) -> bool:
         if status == "fail" and seed.get("category") == "circuit":
             return False
     gold = seed.get("gold_answer") or ""
-    gold_body = re.sub(r"^[A-D]\.\s*", "", gold.strip())
+    multi_m = re.match(r"^([A-D]{2,4})[。.]\s*(.*)$", gold.strip(), re.S)
+    if multi_m:
+        gold_letters = "".join(sorted(set(multi_m.group(1))))
+        got_letters = _extract_multi_answer_letters(answer)
+        if got_letters:
+            return got_letters == gold_letters
+        parts = [re.sub(r"^[A-D]\.\s*", "", p.strip()) for p in multi_m.group(2).split("；") if p.strip()]
+        if parts:
+            return all(
+                _cjk_ratio(p, text) >= 0.5 or text_overlap(p, text) >= 0.5
+                for p in parts
+            )
+    gold_body = re.sub(r"^[A-D][.。]\s*", "", gold.strip())
     ov = text_overlap(gold_body, text)
     if ov >= 0.35:
         return True
-    def cjk_ratio(a: str, b: str) -> float:
-        A = {ch for ch in a if "\u4e00" <= ch <= "\u9fff"}
-        B = {ch for ch in b if "\u4e00" <= ch <= "\u9fff"}
-        if not A:
-            return 0.0
-        return len(A & B) / len(A)
-    if cjk_ratio(answer, gold_body) >= 0.6 or cjk_ratio(gold_body, answer) >= 0.45:
+    if _cjk_ratio(answer, gold_body) >= 0.6 or _cjk_ratio(gold_body, answer) >= 0.45:
         return True
     # Short answers like "4" or "3" or "1μV": most answer tokens appear in the gold.
     if text_overlap(answer, gold_body) >= 0.7:

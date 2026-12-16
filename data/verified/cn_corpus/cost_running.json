@@ -1,0 +1,24 @@
+{
+  "cap_cny": 12.0,
+  "cny_per_usd": 7.15,
+  "usd_total": 1.226427,
+  "cny_total": 8.769,
+  "per_model": {
+    "deepseek-flash": {
+      "calls": 1486,
+      "input_tokens": 523586,
+      "output_tokens": 313827,
+      "usd": 0.266834,
+      "cny": 1.9079
+    },
+    "deepseek-v4-pro": {
+      "calls": 1484,
+      "input_tokens": 599226,
+      "output_tokens": 284901,
+      "usd": 0.959593,
+      "cny": 6.8611
+    }
+  },
+  "stopped": false,
+  "stop_reason": ""
+}

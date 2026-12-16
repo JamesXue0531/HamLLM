@@ -1,0 +1,622 @@
+{
+  "built_at_america_new_york": "2026-12-06 05:57:12 EST",
+  "built_at_utc": "2026-12-06 10:57:12 UTC",
+  "seed_path": "data/seeds/cn_crac.jsonl",
+  "license_note": "Official CRAC stems/choices stay gitignored in data/raw/ and data/seeds/cn_crac*.jsonl; this manifest contains IDs and metadata only.",
+  "counts": {
+    "crac_exam_total": 1375,
+    "crac_single": 1123,
+    "crac_multi": 252,
+    "crac_class_counts": {
+      "A": 683,
+      "B": 1143,
+      "C": 1282
+    },
+    "regulation_total": 89,
+    "regulation_by_pool": {
+      "cn-miit67": 58,
+      "cn-order672": 20,
+      "cn-order62": 4,
+      "cn-exam-std": 2,
+      "cn-homebrew": 2,
+      "cn-callsign": 3
+    },
+    "total": 1464
+  },
+  "holdout_ngram_calibration": {
+    "non_holdout_checked": 1237,
+    "flagged_at_ngram_8": 480,
+    "flagged_at_ngram_12": 195
+  },
+  "sources": {
+    "crac_2025": {
+      "title": "CRAC《业余无线电台操作技术能力验证题库（2025 年版）》（2025-08-09 公开文件，2025-10-01 起启用；经工信部无线电管理局审定、委托 CRAC 公开发布）。",
+      "url": "https://www.crac.org.cn/?p=1287",
+      "license": "Officially published under MIIT authorization; no public-domain or CC license (on-box seeds only)",
+      "local_files": [
+        "data/raw/crac-all.txt",
+        "data/raw/crac-a.txt",
+        "data/raw/crac-b.txt",
+        "data/raw/crac-c.txt"
+      ]
+    },
+    "miit_order67": {
+      "title": "《业余无线电台管理办法》（工业和信息化部令第67号，2024-03-01施行）",
+      "url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html",
+      "license": "Official Chinese ministerial regulation (中华人民共和国工业和信息化部令)",
+      "local_file": "data/raw/miit_order67.html",
+      "fetch_status": "cached (55524 bytes)"
+    },
+    "order672": {
+      "title": "《中华人民共和国无线电管理条例》（国务院、中央军委令第672号，2016-12-01施行）",
+      "url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm",
+      "license": "Official Chinese administrative regulation (国务院、中央军委令)",
+      "local_file": "data/raw/radio_reg_order672.html",
+      "fetch_status": "cached (72290 bytes)"
+    },
+    "order62": {
+      "title": "《中华人民共和国无线电频率划分规定》（工业和信息化部令第62号，2023-07-01施行）",
+      "url": "https://www.gov.cn/gongbao/2023/issue_10646/202308/content_6898890.html",
+      "license": "Official Chinese ministerial regulation (中华人民共和国工业和信息化部令)",
+      "local_file": "data/raw/freq_alloc_order62.html",
+      "fetch_status": "cached (28571 bytes)"
+    },
+    "exam_std": {
+      "title": "《各类别业余无线电台操作技术能力验证考核标准》（CRAC 2025）",
+      "url": "https://www.crac.org.cn/userfiles/file/20250728/20250728133610_2877.pdf",
+      "license": "Official CRAC/MIIT exam notice attachment",
+      "local_file": "data/raw/crac_exam_standard_2025.pdf",
+      "fetch_status": "cached (137315 bytes)"
+    },
+    "homebrew": {
+      "title": "《使用自制、改装、拼装的无线电发射设备申请设置、使用业余无线电台》（CRAC 2022-02-22）",
+      "url": "https://www.crac.org.cn/?p=1239",
+      "license": "Official CRAC guidance page",
+      "local_file": "data/raw/crac_homebrew_guidance.html",
+      "fetch_status": "cached (47704 bytes)"
+    },
+    "callsign_annex2": {
+      "title": "《业余无线电台呼号编制和核发要求》（第67号令附件2）",
+      "url": "https://www.miit.gov.cn/cms_files/filemanager/1226211233/attach/20238/e3a97cec523441028cc51de62886101c.pdf",
+      "license": "Official MIIT annex PDF",
+      "local_file": "data/raw/miit_callsign_annex2.pdf",
+      "fetch_status": "cached (101250 bytes)"
+    }
+  },
+  "regulation_seeds": [
+    {
+      "id": "cn-miit67-art01",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第一条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art02",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第二条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art03",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第三条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art04",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第四条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art05",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第五条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art06",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第六条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art07",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第七条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art08",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第八条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art09",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第九条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art10",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第十条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art11",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第十一条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art12",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第十二条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art13",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第十三条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art14",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第十四条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art15",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第十五条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art16",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第十六条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art17",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第十七条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art18",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第十八条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art19",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第十九条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art20",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第二十条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art21",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第二十一条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art22",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第二十二条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art23",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第二十三条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art24",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第二十四条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art25",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第二十五条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art26",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第二十六条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art27",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第二十七条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art28",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第二十八条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art29",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第二十九条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art30",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第三十条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art31",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第三十一条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art32",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第三十二条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art33",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第三十三条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art34",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第三十四条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art35",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第三十五条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art36",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第三十六条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art37",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第三十七条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art38",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第三十八条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art39",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第三十九条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art40",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第四十条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art41",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第四十一条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art42",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第四十二条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art43",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第四十三条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art44",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第四十四条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art45",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第四十五条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art46",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第四十六条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art47",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第四十七条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art48",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第四十八条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art49",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第四十九条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art50",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第五十条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art51",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第五十一条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art52",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第五十二条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art53",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第五十三条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art54",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第五十四条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art55",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第五十五条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art56",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第五十六条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art57",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第五十七条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-miit67-art58",
+      "pool": "cn-miit67",
+      "heading": "《业余无线电台管理办法》（工信部令第67号）第五十八条",
+      "source_url": "https://www.gov.cn/gongbao/2024/issue_11286/202404/content_6945591.html"
+    },
+    {
+      "id": "cn-order672-art06",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第六条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art14",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第十四条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art27",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第二十七条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art29",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第二十九条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art30",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第三十条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art31",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第三十一条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art32",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第三十二条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art33",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第三十三条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art34",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第三十四条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art37",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第三十七条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art38",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第三十八条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art39",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第三十九条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art40",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第四十条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art41",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第四十一条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art44",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第四十四条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art49",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第四十九条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art64",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第六十四条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art65",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第六十五条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art70",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第七十条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order672-art72",
+      "pool": "cn-order672",
+      "heading": "《中华人民共和国无线电管理条例》（第672号令）第七十二条",
+      "source_url": "https://www.gov.cn/gongbao/content/2016/content_5148745.htm"
+    },
+    {
+      "id": "cn-order62-art01",
+      "pool": "cn-order62",
+      "heading": "《中华人民共和国无线电频率划分规定》（工信部令第62号）第一条",
+      "source_url": "https://www.gov.cn/gongbao/2023/issue_10646/202308/content_6898890.html"
+    },
+    {
+      "id": "cn-order62-art02",
+      "pool": "cn-order62",
+      "heading": "《中华人民共和国无线电频率划分规定》（工信部令第62号）第二条",
+      "source_url": "https://www.gov.cn/gongbao/2023/issue_10646/202308/content_6898890.html"
+    },
+    {
+      "id": "cn-order62-art03",
+      "pool": "cn-order62",
+      "heading": "《中华人民共和国无线电频率划分规定》（工信部令第62号）第三条",
+      "source_url": "https://www.gov.cn/gongbao/2023/issue_10646/202308/content_6898890.html"
+    },
+    {
+      "id": "cn-order62-art04",
+      "pool": "cn-order62",
+      "heading": "《中华人民共和国无线电频率划分规定》（工信部令第62号）第四条",
+      "source_url": "https://www.gov.cn/gongbao/2023/issue_10646/202308/content_6898890.html"
+    },
+    {
+      "id": "cn-exam-std-01",
+      "pool": "cn-exam-std",
+      "heading": "《各类别业余无线电台操作技术能力验证考核标准》第一条、第三条（题库与组织）",
+      "source_url": "https://www.crac.org.cn/userfiles/file/20250728/20250728133610_2877.pdf"
+    },
+    {
+      "id": "cn-exam-std-02",
+      "pool": "cn-exam-std",
+      "heading": "《各类别业余无线电台操作技术能力验证考核标准》第二条（A/B/C类试卷题量、时长与合格线）",
+      "source_url": "https://www.crac.org.cn/userfiles/file/20250728/20250728133610_2877.pdf"
+    },
+    {
+      "id": "cn-homebrew-01",
+      "pool": "cn-homebrew",
+      "heading": "《使用自制、改装、拼装的无线电发射设备申请设置、使用业余无线电台》总则与自制设备要求",
+      "source_url": "https://www.crac.org.cn/?p=1239"
+    },
+    {
+      "id": "cn-homebrew-02",
+      "pool": "cn-homebrew",
+      "heading": "《使用自制、改装、拼装的无线电发射设备申请设置、使用业余无线电台》改装与拼装设备要求",
+      "source_url": "https://www.crac.org.cn/?p=1239"
+    },
+    {
+      "id": "cn-callsign-01",
+      "pool": "cn-callsign",
+      "heading": "《业余无线电台呼号编制和核发要求》（第67号令附件2）呼号四部分构成规则",
+      "source_url": "https://www.miit.gov.cn/cms_files/filemanager/1226211233/attach/20238/e3a97cec523441028cc51de62886101c.pdf"
+    },
+    {
+      "id": "cn-callsign-02",
+      "pool": "cn-callsign",
+      "heading": "《业余无线电台呼号编制和核发要求》（第67号令附件2）1-5区各省呼号号段分配表",
+      "source_url": "https://www.miit.gov.cn/cms_files/filemanager/1226211233/attach/20238/e3a97cec523441028cc51de62886101c.pdf"
+    },
+    {
+      "id": "cn-callsign-03",
+      "pool": "cn-callsign",
+      "heading": "《业余无线电台呼号编制和核发要求》（第67号令附件2）6-0区各省呼号号段分配表",
+      "source_url": "https://www.miit.gov.cn/cms_files/filemanager/1226211233/attach/20238/e3a97cec523441028cc51de62886101c.pdf"
+    }
+  ]
+}

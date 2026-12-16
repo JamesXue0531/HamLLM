@@ -1,0 +1,22 @@
+{
+  "out": "E:\\HamLLM\\data\\verified\\antenna_eng_v1\\antenna_eng_bilingual.jsonl",
+  "total_examples": 1965,
+  "zh_examples": 982,
+  "en_examples": 983,
+  "dropped_dup": 235,
+  "dropped_leak": 0,
+  "by_family": {
+    "inverted_v_dipole": 279,
+    "nanovna_diagnosis": 260,
+    "efhw_design": 191,
+    "magnetic_loop": 200,
+    "gp_vertical": 176,
+    "yagi_nec2": 192,
+    "matching_network": 239,
+    "coax_loss_swr": 220,
+    "lpf_toroid": 54,
+    "nvis_takeoff": 34,
+    "jpole_vhf": 120
+  },
+  "seed": 20261213
+}

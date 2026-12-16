@@ -1,0 +1,23 @@
+{
+  "built_at_utc": "2026-12-06 11:35:12 UTC",
+  "random_seed": 20261120,
+  "ngspice_available": false,
+  "seed_path": "data/seeds/rf_electronics_v1.jsonl",
+  "license": "Original programmatic RF/circuit synthesis (CC0 / project-owned)",
+  "counts": {
+    "total": 500,
+    "by_lang": {
+      "zh": 250,
+      "en": 250
+    },
+    "by_kind": {
+      "oscillator": 100,
+      "matching": 100,
+      "receiver": 100,
+      "antenna": 100,
+      "bias": 50,
+      "fault": 50
+    },
+    "with_netlist": 180
+  }
+}

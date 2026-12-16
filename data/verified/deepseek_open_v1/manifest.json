@@ -1,0 +1,133 @@
+{
+  "pack_name": "deepseek_open_v1_clean",
+  "license_summary": "100% commercial-safe open-license: DeepSeek MIT teacher + PD/CC-BY-SA manuals + Ham.SE CC-BY-SA-4.0 (0 PySDR NC)",
+  "total_pairs": 2976,
+  "total_bilingual_examples": 5952,
+  "total_multiturn_pairs": 149,
+  "rf_cpt_deepseek_clean": {
+    "in_path": "E:\\HamLLM\\data\\verified\\deepseek_open_v1\\rf_cpt_deepseek_keep_only.jsonl",
+    "out_path": "E:\\HamLLM\\data\\verified\\deepseek_open_v1\\rf_cpt_deepseek_clean.jsonl",
+    "in_rows": 727,
+    "kept_pairs": 727,
+    "bilingual_examples": 1454,
+    "multiturn_pairs": 0,
+    "multiturn_bilingual_examples": 0,
+    "multiturn_pct": 0.0,
+    "teacher_models": {
+      "deepseek-v4-pro": 727
+    },
+    "en_words_min_med_max": [
+      71,
+      173,
+      287
+    ],
+    "zh_chars_min_med_max": [
+      144,
+      306,
+      656
+    ],
+    "residual_en_cjk_errors": 0,
+    "stats": {
+      "stripped_boilerplate_tail_en": 3,
+      "stripped_boilerplate_tail_zh": 4
+    },
+    "categories": {
+      "antenna": 290,
+      "modulation_rf": 130,
+      "microwave_waveguide": 129,
+      "propagation_nvis": 73,
+      "transmission_line": 62,
+      "rf_filter_matching": 25,
+      "oscillator_pll": 11,
+      "operating_emcomm": 3,
+      "rf_safety": 3,
+      "space_weather": 1
+    }
+  },
+  "practical_manuals_deepseek_clean": {
+    "in_path": "E:\\HamLLM\\data\\verified\\deepseek_open_v1\\practical_manuals_deepseek_keep_only.jsonl",
+    "out_path": "E:\\HamLLM\\data\\verified\\deepseek_open_v1\\practical_manuals_deepseek_clean.jsonl",
+    "in_rows": 520,
+    "kept_pairs": 519,
+    "bilingual_examples": 1038,
+    "multiturn_pairs": 0,
+    "multiturn_bilingual_examples": 0,
+    "multiturn_pct": 0.0,
+    "teacher_models": {
+      "deepseek-v4-pro": 519
+    },
+    "en_words_min_med_max": [
+      54,
+      161,
+      399
+    ],
+    "zh_chars_min_med_max": [
+      131,
+      311,
+      621
+    ],
+    "residual_en_cjk_errors": 0,
+    "stats": {
+      "surgical_fix_table7_wsjtx": 1,
+      "stripped_boilerplate_tail_en": 5,
+      "stripped_boilerplate_tail_zh": 2,
+      "dropped_dup_prompt": 1
+    },
+    "categories": {
+      "digital_modes": 122,
+      "transmission_line": 103,
+      "space_weather": 83,
+      "rf_filter_matching": 64,
+      "cn_us_regulations": 55,
+      "propagation_nvis": 40,
+      "operating_emcomm": 36,
+      "rf_safety": 10,
+      "microwave_waveguide": 5,
+      "oscillator_pll": 1
+    }
+  },
+  "ham_se_deepseek_clean": {
+    "in_path": "E:\\HamLLM\\data\\verified\\deepseek_open_v1\\ham_se_deepseek_repaired_v2_keep_only.jsonl",
+    "out_path": "E:\\HamLLM\\data\\verified\\deepseek_open_v1\\ham_se_deepseek_clean.jsonl",
+    "in_rows": 1731,
+    "kept_pairs": 1730,
+    "bilingual_examples": 3460,
+    "multiturn_pairs": 149,
+    "multiturn_bilingual_examples": 298,
+    "multiturn_pct": 8.61,
+    "teacher_models": {
+      "deepseek-flash": 1379,
+      "deepseek-v4-pro": 351
+    },
+    "en_words_min_med_max": [
+      40,
+      160,
+      566
+    ],
+    "zh_chars_min_med_max": [
+      74,
+      324,
+      1946
+    ],
+    "residual_en_cjk_errors": 0,
+    "stats": {
+      "surgical_fix_duplexer_17510": 1,
+      "surgical_fix_friis_7154": 1,
+      "dropped_manual_defect_id": 1
+    },
+    "categories": {
+      "antenna": 497,
+      "regulations": 316,
+      "rf_circuit_diy": 182,
+      "digital_modes": 138,
+      "sdr_receiver": 133,
+      "feedline_matching": 114,
+      "operating_portable": 89,
+      "vhf_uhf_repeater": 78,
+      "rfi_grounding": 74,
+      "power_safety": 56,
+      "troubleshooting": 53
+    }
+  },
+  "updated_utc": "2026-12-15T12:52:18.231730+00:00"
+}

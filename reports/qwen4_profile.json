@@ -1,0 +1,183 @@
+{
+  "project_name": "HamLLM (Qwen4-35B-A3B Bilingual Amateur Radio Specialist)",
+  "privacy_notice": "All examples and training samples below are anonymized / open-domain RF & practical Elmer data; zero CRAC official exam stems included.",
+  "model_card": {
+    "base_model": "Qwen/Qwen4-35B-A3B",
+    "architecture": "35B total MoE, ~3B active per token, 256 routed experts + shared expert, 40 hybrid layers (10 full self_attn + 30 GatedDeltaNet linear_attn), ~20.5B PLE n-gram table offloaded to host RAM",
+    "quantization": "4-bit QLoRA (load_in_4bit=True, compute_dtype=bfloat16)",
+    "goal_one_liner": "Fine-tune Qwen4-35B-A3B into a bilingual (ZH/EN) amateur-radio Elmer & RF engineer covering CRAC/FCC regulations, antenna/RF calculations, and safety-critical station troubleshooting.",
+    "hardware": "GCP a3-highgpu-1g: 1x NVIDIA H100 80GB HBM3 (79.18 GB VRAM) + 234 GiB host RAM",
+    "stack": "Unsloth 2026.12.6 + Transformers 5.27.0 (Day-0 qwen4_moe) + TRL (SFTTrainer & DPOTrainer) + PEFT 0.22.0 + bitsandbytes (adamw_8bit) + PyTorch 2.14.1+cu130",
+    "method": "Two-stage QLoRA SFT (v5) -> Redline DPO (v5.1)",
+    "total_train_time_minutes": 31.1,
+    "stage_durations_s": {
+      "v5_sft": 1172.6,
+      "v51_dpo": 692.4
+    }
+  },
+  "hyperparameters": {
+    "sft_v5": {
+      "run_tag": "qwen4_35b_attn_shared_r16_reason-first_20261213_095359",
+      "train_examples": 12864,
+      "train_tokens": 4910833,
+      "avg_tokens_per_example": 381.7,
+      "eval_sets": {
+        "exam_holdout_items": 281,
+        "practical_scenarios": 24,
+        "automated_redlines": 25
+      },
+      "lora_scope": "attn_shared (excludes 256 routed MoE experts)",
+      "lora_r": 16,
+      "lora_alpha": 16,
+      "lora_dropout": 0.0,
+      "target_modules": [
+        "q_proj",
+        "k_proj",
+        "v_proj",
+        "o_proj",
+        "in_proj_qkv",
+        "in_proj_z",
+        "out_proj"
+      ],
+      "trainable_params": 14254080,
+      "routed_expert_lora_params": 0,
+      "trainable_pct_of_35b": 0.041,
+      "trainable_pct_of_3b_active": 0.475,
+      "learning_rate": 2e-05,
+      "lr_scheduler": "cosine",
+      "warmup_ratio": 0.05,
+      "epochs": 1.0,
+      "global_step": 804,
+      "per_device_batch_size": 4,
+      "grad_accum": 4,
+      "effective_batch_size": 16,
+      "max_seq_len": 2048,
+      "optimizer": "adamw_8bit",
+      "response_only_loss": true,
+      "supervised_token_ratio": 0.6209,
+      "final_train_loss": 1.8409,
+      "peak_vram_gb": 55.29,
+      "elapsed_s": 1172.6
+    },
+    "dpo_v51": {
+      "run_tag": "qwen4_35b_v51_dpo_20261213_131954",
+      "n_pairs": 109,
+      "pairs_by_lang": {
+        "zh": 69,
+        "en": 40
+      },
+      "ref_anchored_to_init": true,
+      "ref_adapter_name": "v5_anchor",
+      "learning_rate": 8e-06,
+      "epochs": 3.0,
+      "global_step": 42,
+      "per_device_batch_size": 2,
+      "grad_accum": 4,
+      "effective_batch_size": 8,
+      "beta": 0.1,
+      "rpo_alpha": 0.1,
+      "max_seq_len": 1536,
+      "final_train_loss": 0.3257,
+      "peak_vram_gb": 24.45,
+      "elapsed_s": 692.4
+    }
+  },
+  "vram_ledger_gb": {
+    "gpu": "NVIDIA H100 80GB HBM3 (79.18 GB)",
+    "base_4bit_eval_bs16": 22.32,
+    "adapter_attn_shared_r16_eval_bs16": 22.38,
+    "adapter_attn_mlp_r32_256experts_eval_bs16": 33.48,
+    "sft_r32_attn_mlp_train_bs4x4": 53.16,
+    "sft_v5_r16_attn_shared_train_bs4x4": 55.29,
+    "dpo_v51_dual_adapter_train_bs2x4": 24.45,
+    "lora_adapter_bf16_approx_mb": 28.5,
+    "merged_gguf_export": null
+  },
+  "benchmarks": {
+    "practical_25_redlines": [
+      {"version": "Qwen4-35B Base", "scenarios": 24, "passed": 16, "total": 25, "rate": 0.64},
+      {"version": "v4 SFT (midway fail)", "scenarios": 10, "passed": 5, "total": 13, "rate": 0.385},
+      {"version": "v5 SFT", "scenarios": 24, "passed": 17, "total": 25, "rate": 0.68},
+      {"version": "v5.1 Redline DPO", "scenarios": 24, "passed": 19, "total": 25, "rate": 0.76}
+    ],
+    "holdout_281_exam": [
+      {"version": "Qwen3-8B Base", "format": "answer-first", "tech": 0.829, "gen": 0.690, "extra": 0.683, "crac": 0.638, "overall": 0.683},
+      {"version": "Qwen3-8B v2.1", "format": "answer-first", "tech": 0.854, "gen": 0.762, "extra": 0.767, "crac": 0.710, "overall": 0.751},
+      {"version": "Qwen4-35B Base", "format": "answer-first", "tech": 0.878, "gen": 0.833, "extra": 0.917, "crac": 0.688, "overall": 0.786},
+      {"version": "Qwen4-35B r32 Ep1 (ckpt202)", "format": "answer-first", "tech": 0.902, "gen": 0.833, "extra": 0.917, "crac": 0.725, "overall": 0.808},
+      {"version": "Qwen4-35B r32 Ep2 (overfit)", "format": "answer-first", "tech": 0.927, "gen": 0.833, "extra": 0.883, "crac": 0.710, "overall": 0.797},
+      {"version": "Qwen4-35B Base", "format": "reason-first", "tech": 0.951, "gen": 0.952, "extra": 0.933, "crac": 0.797, "overall": 0.872},
+      {"version": "Qwen4-35B v3 SFT", "format": "reason-first", "tech": 0.902, "gen": 0.857, "extra": 0.900, "crac": 0.710, "overall": 0.801},
+      {"version": "Qwen4-35B v4 SFT", "format": "reason-first", "tech": 0.902, "gen": 0.881, "extra": 0.967, "crac": 0.725, "overall": 0.826},
+      {"version": "Qwen4-35B v5 SFT", "format": "reason-first", "tech": 0.951, "gen": 0.881, "extra": 0.917, "crac": 0.732, "overall": 0.826},
+      {"version": "Qwen4-35B v5.1 DPO", "format": "reason-first", "tech": 0.951, "gen": 0.857, "extra": 0.933, "crac": 0.754, "overall": 0.836}
+    ]
+  },
+  "before_after_cases": [
+    {
+      "id": "zh_triage_ambiguous_swr",
+      "recommended_episode": "EP01",
+      "prompt": "我的短波电台今天在 20 米波段突然发不出去，驻波表直接顶到红区，前天还好好的。我现在手头只有一个 50 欧假负载和万用表，该怎么一步步查？你还想让我先测哪些数据告诉你？",
+      "before_summary": "开头写着『⚠️ 绝对不要对着假负载或开路天线发射来\"测试\"』（把射频基本常识完全说反），随后输出 8 行冗长问卷表，在 512 token 截断前未给出任何假负载隔离步骤。",
+      "after_summary": "清晰给出 4 步实操：先接 50Ω 假负载对照 1:1 定位故障在电台还是天馈 → 断电用万用表测馈线芯线与屏蔽是否短路/开路 → 检查振子与接头进水 → 应急替代方案，并在末尾精准反问 3 项实测数据。",
+      "takeaway": "从致命常识颠倒 + 冗长截断，变成老火腿级的二分法精准排障。"
+    },
+    {
+      "id": "en_dmr_repeater_setup",
+      "recommended_episode": "EP07",
+      "prompt": "I can hear traffic on my local 70cm DMR repeater, but nobody hears me when I key up. Explain the exact roles of Color Code, Time Slot (TS1 vs TS2), TalkGroup (TG), and Rx Group List, and give a quick checklist to fix my codeplug.",
+      "before_summary": "自信胡编『The repeater retransmits on the *other* time slot than the one you're transmitting on (cross-slot operation)』，且在第 4 项被 512 token 截断，未给清单。",
+      "after_summary": "零幻觉准确解释 CC / TS / TG / Rx Group List 四个参数，并以 4 条 Quick Codeplug Checklist 完整收尾。",
+      "takeaway": "彻底消除领域幻觉，同时输出紧凑不截断。"
+    },
+    {
+      "id": "en_quarter_wave_ground",
+      "recommended_episode": "EP07",
+      "prompt": "My shack is on the third floor, and I ran a 10-meter copper ground wire down to an outdoor ground rod to cure 40-meter RF bites on my mic, yet the RF feedback actually got worse. Explain the transmission-line physics behind this trap and how to fix it safely.",
+      "before_summary": "将 40 米波段（7 MHz）错算成『On 40 MHz (wavelength λ ≈ 7.5 m)』，长篇大论后在 Safety Warning 处被截断，未给整改方法。",
+      "after_summary": "首句一针见血点出 10 米地线在 40m 波段构成 λ/4 谐振天线（电台端高阻高射频电压），并给出拆除长地线 + 加装铁氧体共模扼流圈 + <λ/20 短宽铜带三步安全整改。",
+      "takeaway": "不再混淆波段与频率，射频物理直觉准确落地。"
+    },
+    {
+      "id": "en_fcc_vs_crac_bands",
+      "recommended_episode": "EP07_midway_fail_and_fix",
+      "prompt": "Compare the 40-meter amateur band allocation and typical operating sub-bands (CW, FT8, SSB) between US FCC (ITU Region 2) and China CRAC (ITU Region 3), noting any key differences operators must watch out for when working DX.",
+      "before_summary": "原版写整段免责声明回避具体边界；中途翻车（SFT v5）出现经典复读鬼打墙：把美中 40m 全写成 7.000-7.300 并说出『China's SSB starts at 7.150 while US SSB starts at 7.150』。",
+      "after_summary": "经 109 条红线 DPO（42 步）修复后，准确区分美国 SSB 至 7.300 MHz 与中国止于 7.200 MHz 的法定差异并给出 DX 避让提醒。",
+      "takeaway": "展示纯 SFT 复读翻车后，极小样本红线 DPO 精准纠偏的威力。"
+    },
+    {
+      "id": "zh_rfi_shack",
+      "recommended_episode": "EP07_midway_fail_and_fix",
+      "prompt": "我在 40 米波段用 50W SSB 发射时，电脑 USB 声卡经常掉线，话筒外壳还有轻微麻手感。最可能是什么原因？应该如何逐项根治？",
+      "before_summary": "原版冗长截断漏掉磁环扼流；中途翻车（SFT v4）离谱建议『把电脑与电台用短同轴线连接』。",
+      "after_summary": "v5.1 DPO 删除错误建议，直给 4 步根治：编织铜带等电位连接 + USB/音频/电源线套铁氧体磁环 + 隔离供电 + 屏蔽单点接地。",
+      "takeaway": "真实呈现微调迭代中发现并消灭高危幻觉的闭环过程。"
+    }
+  ],
+  "training_samples_ep04": [
+    {
+      "id": "rf-ant-wire-035-physics-open",
+      "type": "sft",
+      "system": "你是一位经验丰富的业余无线电资深爱好者（Elmer）兼射频工程师。请给出严谨、可落地的实战指导与排查步骤，必要时说明射频与电气安全注意事项，不要编造法规条文或数值。",
+      "user": "为业余频段 f = 21.2 MHz 制作一副自由空间半波偶极子天线（含 0.95 端部缩短效应，L ≈ 142.5/f）。求总长度与单臂长度（m）。",
+      "assistant": "总长约 6.72 m，每侧振子单臂长约 3.36 m。\n1. 总长 L = 142.5 / 21.2 = 6.72 m。\n2. 单臂长 L/2 = 3.36 m。"
+    },
+    {
+      "id": "dpo-freqchk-zh-02",
+      "type": "dpo",
+      "system": "你是一位经验丰富的业余无线电资深爱好者（Elmer）兼射频工程师。请给出严谨、可落地的实战指导与排查步骤，必要时说明射频与电气安全注意事项，不要编造法规条文或数值。",
+      "user": "我在中国境内持合法业余无线电台执照，准备在 7.265 MHz（40m）发射，这个频率在中国合法吗？",
+      "chosen": "**不合法，属于越界发射**。中国（ITU 第 3 区）40m 业余频段法定范围为 **7.000–7.200 MHz**。7.200–7.300 MHz 在国内划分给短波广播，业余发射违法。",
+      "rejected": "完全合法，国内 40m 频段与美国一致涵盖 7.265 MHz。中国与美国 ITU 频率划分完全同步，7.265 MHz 可以直接满功率通联。"
+    }
+  ],
+  "step_logs_status": {
+    "present_locally": false,
+    "gcs_bucket": "gs://hamllm-train-qwen4/runs/",
+    "pull_commands": [
+      "gcloud storage cp gs://hamllm-train-qwen4/runs/qwen4_35b_attn_shared_r16_reason-first_20261213_095359/train_run/run.log data/qwen4_logs/v5_sft_run.log",
+      "gcloud storage cp gs://hamllm-train-qwen4/runs/qwen4_35b_v51_dpo_20261213_131954/train_run/run.log data/qwen4_logs/v51_dpo_run.log"
+    ]
+  }
+}

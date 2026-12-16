@@ -1,0 +1,328 @@
+{
+  "neets_sft": {
+    "files": 21,
+    "totals": {
+      "raw": 2806,
+      "kept": 2439,
+      "dropped_fig_ref": 80,
+      "dropped_short": 269,
+      "dropped_dup": 18
+    },
+    "clean_all_count": 2439,
+    "clean_rf_core_count": 956,
+    "clean_all_path": "E:\\HamLLM\\data\\verified\\neets_sft\\neets_sft_clean.jsonl",
+    "clean_rf_core_path": "E:\\HamLLM\\data\\verified\\neets_sft\\neets_rf_core_clean.jsonl",
+    "by_module": {
+      "M01": {
+        "file": "NEETS_M01_sft_qa.jsonl",
+        "rf_core": false,
+        "raw": 158,
+        "kept": 130,
+        "dropped_short": 5,
+        "dropped_fig_ref": 23,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 58.6
+      },
+      "M03": {
+        "file": "NEETS_M03_sft_qa.jsonl",
+        "rf_core": false,
+        "raw": 143,
+        "kept": 124,
+        "dropped_short": 4,
+        "dropped_fig_ref": 15,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 102.3
+      },
+      "M04": {
+        "file": "NEETS_M04_sft_qa.jsonl",
+        "rf_core": false,
+        "raw": 110,
+        "kept": 104,
+        "dropped_short": 3,
+        "dropped_fig_ref": 3,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 58.6
+      },
+      "M05": {
+        "file": "NEETS_M05_sft_qa.jsonl",
+        "rf_core": false,
+        "raw": 74,
+        "kept": 65,
+        "dropped_short": 8,
+        "dropped_fig_ref": 1,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 42.1
+      },
+      "M06": {
+        "file": "NEETS_M06_sft_qa.jsonl",
+        "rf_core": false,
+        "raw": 96,
+        "kept": 83,
+        "dropped_short": 11,
+        "dropped_fig_ref": 2,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 38.7
+      },
+      "M07": {
+        "file": "NEETS_M07_sft_qa.jsonl",
+        "rf_core": true,
+        "raw": 165,
+        "kept": 132,
+        "dropped_short": 17,
+        "dropped_fig_ref": 4,
+        "dropped_dup": 12,
+        "dropped_leak": 0,
+        "avg_ans_chars": 33.6
+      },
+      "M08": {
+        "file": "NEETS_M08_sft_qa.jsonl",
+        "rf_core": true,
+        "raw": 125,
+        "kept": 115,
+        "dropped_short": 3,
+        "dropped_fig_ref": 7,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 62.3
+      },
+      "M09": {
+        "file": "NEETS_M09_sft_qa.jsonl",
+        "rf_core": true,
+        "raw": 85,
+        "kept": 81,
+        "dropped_short": 2,
+        "dropped_fig_ref": 2,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 38.3
+      },
+      "M10": {
+        "file": "NEETS_M10_sft_qa.jsonl",
+        "rf_core": true,
+        "raw": 160,
+        "kept": 155,
+        "dropped_short": 4,
+        "dropped_fig_ref": 1,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 45.9
+      },
+      "M11": {
+        "file": "NEETS_M11_sft_qa.jsonl",
+        "rf_core": true,
+        "raw": 155,
+        "kept": 141,
+        "dropped_short": 13,
+        "dropped_fig_ref": 1,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 30.6
+      },
+      "M12": {
+        "file": "NEETS_M12_sft_qa.jsonl",
+        "rf_core": true,
+        "raw": 115,
+        "kept": 108,
+        "dropped_short": 3,
+        "dropped_fig_ref": 3,
+        "dropped_dup": 1,
+        "dropped_leak": 0,
+        "avg_ans_chars": 54.5
+      },
+      "M13": {
+        "file": "NEETS_M13_sft_qa.jsonl",
+        "rf_core": false,
+        "raw": 207,
+        "kept": 93,
+        "dropped_short": 112,
+        "dropped_fig_ref": 2,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 19.1
+      },
+      "M14": {
+        "file": "NEETS_M14_sft_qa.jsonl",
+        "rf_core": false,
+        "raw": 100,
+        "kept": 96,
+        "dropped_short": 2,
+        "dropped_fig_ref": 0,
+        "dropped_dup": 2,
+        "dropped_leak": 0,
+        "avg_ans_chars": 36.6
+      },
+      "M15": {
+        "file": "NEETS_M15_sft_qa.jsonl",
+        "rf_core": false,
+        "raw": 128,
+        "kept": 116,
+        "dropped_short": 10,
+        "dropped_fig_ref": 2,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 47.3
+      },
+      "M16": {
+        "file": "NEETS_M16_sft_qa.jsonl",
+        "rf_core": false,
+        "raw": 98,
+        "kept": 85,
+        "dropped_short": 13,
+        "dropped_fig_ref": 0,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 30.8
+      },
+      "M17": {
+        "file": "NEETS_M17_sft_qa.jsonl",
+        "rf_core": true,
+        "raw": 109,
+        "kept": 107,
+        "dropped_short": 2,
+        "dropped_fig_ref": 0,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 42.8
+      },
+      "M18": {
+        "file": "NEETS_M18_sft_qa.jsonl",
+        "rf_core": true,
+        "raw": 132,
+        "kept": 117,
+        "dropped_short": 13,
+        "dropped_fig_ref": 2,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 21.9
+      },
+      "M21": {
+        "file": "NEETS_M21_sft_qa.jsonl",
+        "rf_core": false,
+        "raw": 77,
+        "kept": 73,
+        "dropped_short": 4,
+        "dropped_fig_ref": 0,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 46.7
+      },
+      "M22": {
+        "file": "NEETS_M22_sft_qa.jsonl",
+        "rf_core": false,
+        "raw": 182,
+        "kept": 164,
+        "dropped_short": 18,
+        "dropped_fig_ref": 0,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 43.1
+      },
+      "M23": {
+        "file": "NEETS_M23_sft_qa.jsonl",
+        "rf_core": false,
+        "raw": 150,
+        "kept": 137,
+        "dropped_short": 1,
+        "dropped_fig_ref": 12,
+        "dropped_dup": 0,
+        "dropped_leak": 0,
+        "avg_ans_chars": 83.4
+      },
+      "M24": {
+        "file": "NEETS_M24_sft_qa.jsonl",
+        "rf_core": false,
+        "raw": 237,
+        "kept": 213,
+        "dropped_short": 21,
+        "dropped_fig_ref": 0,
+        "dropped_dup": 3,
+        "dropped_leak": 0,
+        "avg_ans_chars": 69.6
+      }
+    }
+  },
+  "cpt_antenna_rf": {
+    "files": 9,
+    "total_chunks": 42,
+    "total_chars": 1396504,
+    "by_file": [
+      {
+        "file": "ARMY_ATP_6-02.53_cpt.jsonl",
+        "chunks": 3,
+        "chars": 125453,
+        "langs": {
+          "en": 3
+        }
+      },
+      {
+        "file": "NEETS_M10_cpt.jsonl",
+        "chunks": 4,
+        "chars": 383715,
+        "langs": {
+          "en": 4
+        }
+      },
+      {
+        "file": "NEETS_M11_cpt.jsonl",
+        "chunks": 3,
+        "chars": 253365,
+        "langs": {
+          "en": 3
+        }
+      },
+      {
+        "file": "NEETS_M12_cpt.jsonl",
+        "chunks": 3,
+        "chars": 273030,
+        "langs": {
+          "en": 3
+        }
+      },
+      {
+        "file": "WIKI_EN_ANTENNA_cpt.jsonl",
+        "chunks": 8,
+        "chars": 283986,
+        "langs": {
+          "en": 8
+        }
+      },
+      {
+        "file": "WIKI_ZH_ANTENNA_cpt.jsonl",
+        "chunks": 4,
+        "chars": 11238,
+        "langs": {
+          "zh": 4
+        }
+      },
+      {
+        "file": "WIKI_ZH_FILTER_cpt.jsonl",
+        "chunks": 8,
+        "chars": 23929,
+        "langs": {
+          "zh": 8
+        }
+      },
+      {
+        "file": "WIKI_ZH_OSCILLATOR_cpt.jsonl",
+        "chunks": 5,
+        "chars": 27640,
+        "langs": {
+          "zh": 5
+        }
+      },
+      {
+        "file": "WIKI_ZH_TLINE_MATCHING_cpt.jsonl",
+        "chunks": 4,
+        "chars": 14148,
+        "langs": {
+          "zh": 4
+        }
+      }
+    ]
+  }
+}

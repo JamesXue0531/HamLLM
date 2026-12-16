@@ -5,19 +5,30 @@ logs/
 # Official source files — do not commit (same policy as the NCVEC PDFs in §13):
 # NCVEC pool PDF/TXT, CRAC 2025 A/B/C and 总题库 PDF/ZIP, eCFR / MIIT regulation dumps.
 data/raw/
+# CRAC 2025 seeds contain official CRAC stems/choices; rebuild locally from data/raw/
+data/seeds/cn_crac*.jsonl
 **/__pycache__/
 *.pyc
 .pytest_cache/
 
-# Corpus raw API dumps (keep locally for offline re-verdict; do not commit)
+# Corpus raw API dumps & CRAC item-text outputs (keep locally; do not commit CRAC stems)
 data/verified/fcc_part97/raw_generations.jsonl
 data/verified/fcc_part97/raw_judges.jsonl
 data/verified/fcc_part97/partial*.jsonl
+data/verified/cn_corpus/*.jsonl
+data/verified/cn_corpus/model_check/
+
+# Historical non-open (Grok / PySDR NC) & bulk SFT JSONL packs (published via Hugging Face release/)
+data/verified/*_grok/
+data/verified/deepseek_open_v1/*.jsonl
+data/verified/antenna_eng_v1/*.jsonl
+data/verified/neets_sft/*.jsonl
 
 # LoRA runs: adapters, checkpoints, logs, eval outputs (round 10 #9)
 data/train_runs/
-# reports/RESULTS.md stays tracked; LoRA eval outputs do not
+# reports/RESULTS.md and milestone summaries stay tracked; raw per-run eval outputs do not
 reports/lora_*
+reports/eval_qwen4_*
 .venv
 
 # Generated training exports are not committed (round 11); regenerate with
@@ -29,3 +40,7 @@ data/train/**/*.jsonl
 # Local base-model weights under the repo root (e.g. Qwen/Qwen3-8B from ModelScope).
 # Never git add this directory.
 Qwen/
+
+# Packaged release weights/datasets and raw intermediate distillation dumps
+release/
+data/verified/deepseek_open_v1/_raw_intermediate/

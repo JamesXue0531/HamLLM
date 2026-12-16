@@ -1,0 +1,21 @@
+{
+  "out": "E:\\HamLLM\\data\\verified\\dpo_redlines_v1\\dpo_pairs.jsonl",
+  "total_pairs": 109,
+  "by_lang": {
+    "en": 40,
+    "zh": 69
+  },
+  "by_family": {
+    "nanovna_smith_tdr": 13,
+    "rfi_dummy_ground": 5,
+    "aprs_coax_ferrite": 4,
+    "inv_v_balun_trim": 12,
+    "cn_us_band_edges": 23,
+    "nvis_day_night": 5,
+    "wsjtx_ft8": 9,
+    "efhw_physics": 7,
+    "cn_abc_license": 28,
+    "dmr_repeater": 3
+  },
+  "dropped": {}
+}

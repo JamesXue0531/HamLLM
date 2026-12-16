@@ -1,0 +1,245 @@
+{
+  "version": "holdout_rf_prop_v1",
+  "random_seed": 20261120,
+  "fraction": 0.1,
+  "description_zh": "电波传播与射频电子合成语料的固定 10% 留出评测集（按子域与中英双语分层）。",
+  "description_en": "Fixed 10% stratified holdout evaluation set for propagation and RF electronics synthetic seeds.",
+  "n_total_seeds": 800,
+  "n_holdout": 80,
+  "pools": {
+    "prop-eme": {
+      "n_pool": 30,
+      "n_holdout": 3,
+      "ids": [
+        "prop-sateme-034",
+        "prop-sateme-047",
+        "prop-sateme-060"
+      ]
+    },
+    "prop-great_circle": {
+      "n_pool": 60,
+      "n_holdout": 6,
+      "ids": [
+        "prop-gc-012",
+        "prop-gc-015",
+        "prop-gc-019",
+        "prop-gc-041",
+        "prop-gc-042",
+        "prop-gc-052"
+      ]
+    },
+    "prop-ionosphere": {
+      "n_pool": 60,
+      "n_holdout": 6,
+      "ids": [
+        "prop-iono-008",
+        "prop-iono-015",
+        "prop-iono-020",
+        "prop-iono-025",
+        "prop-iono-027",
+        "prop-iono-050"
+      ]
+    },
+    "prop-link_budget": {
+      "n_pool": 60,
+      "n_holdout": 6,
+      "ids": [
+        "prop-link-006",
+        "prop-link-011",
+        "prop-link-025",
+        "prop-link-029",
+        "prop-link-042",
+        "prop-link-054"
+      ]
+    },
+    "prop-sat_doppler": {
+      "n_pool": 30,
+      "n_holdout": 3,
+      "ids": [
+        "prop-sateme-004",
+        "prop-sateme-011",
+        "prop-sateme-016"
+      ]
+    },
+    "prop-space_weather": {
+      "n_pool": 60,
+      "n_holdout": 6,
+      "ids": [
+        "prop-swx-011",
+        "prop-swx-012",
+        "prop-swx-026",
+        "prop-swx-038",
+        "prop-swx-039",
+        "prop-swx-057"
+      ]
+    },
+    "rf-antenna": {
+      "n_pool": 100,
+      "n_holdout": 10,
+      "ids": [
+        "rf-ant-erp-020",
+        "rf-ant-erp-028",
+        "rf-ant-magloop-018",
+        "rf-ant-magloop-022",
+        "rf-ant-magloop-023",
+        "rf-ant-wire-005",
+        "rf-ant-wire-013",
+        "rf-ant-wire-027",
+        "rf-ant-wire-028",
+        "rf-ant-wire-033"
+      ]
+    },
+    "rf-bias": {
+      "n_pool": 50,
+      "n_holdout": 5,
+      "ids": [
+        "rf-bias-004",
+        "rf-bias-014",
+        "rf-bias-034",
+        "rf-bias-035",
+        "rf-bias-037"
+      ]
+    },
+    "rf-fault": {
+      "n_pool": 50,
+      "n_holdout": 5,
+      "ids": [
+        "rf-fault-003",
+        "rf-fault-014",
+        "rf-fault-026",
+        "rf-fault-029",
+        "rf-fault-044"
+      ]
+    },
+    "rf-matching": {
+      "n_pool": 100,
+      "n_holdout": 10,
+      "ids": [
+        "rf-lmatch-007",
+        "rf-lmatch-028",
+        "rf-smith-swr-009",
+        "rf-smith-swr-027",
+        "rf-smith-swr-037",
+        "rf-smith-swr-038",
+        "rf-txline-015",
+        "rf-txline-016",
+        "rf-txline-022",
+        "rf-txline-030"
+      ]
+    },
+    "rf-oscillator": {
+      "n_pool": 100,
+      "n_holdout": 10,
+      "ids": [
+        "rf-osc-clapp-028",
+        "rf-osc-colpitts-005",
+        "rf-osc-colpitts-012",
+        "rf-osc-colpitts-015",
+        "rf-osc-colpitts-020",
+        "rf-osc-colpitts-033",
+        "rf-osc-hartley-003",
+        "rf-osc-hartley-006",
+        "rf-osc-hartley-015",
+        "rf-osc-hartley-018"
+      ]
+    },
+    "rf-receiver": {
+      "n_pool": 100,
+      "n_holdout": 10,
+      "ids": [
+        "rf-friis-001",
+        "rf-friis-025",
+        "rf-friis-027",
+        "rf-power-imd-006",
+        "rf-power-imd-007",
+        "rf-power-imd-028",
+        "rf-superhet-016",
+        "rf-superhet-020",
+        "rf-superhet-030",
+        "rf-superhet-033"
+      ]
+    }
+  },
+  "ids": [
+    "prop-gc-012",
+    "prop-gc-015",
+    "prop-gc-019",
+    "prop-gc-041",
+    "prop-gc-042",
+    "prop-gc-052",
+    "prop-iono-008",
+    "prop-iono-015",
+    "prop-iono-020",
+    "prop-iono-025",
+    "prop-iono-027",
+    "prop-iono-050",
+    "prop-link-006",
+    "prop-link-011",
+    "prop-link-025",
+    "prop-link-029",
+    "prop-link-042",
+    "prop-link-054",
+    "prop-sateme-004",
+    "prop-sateme-011",
+    "prop-sateme-016",
+    "prop-sateme-034",
+    "prop-sateme-047",
+    "prop-sateme-060",
+    "prop-swx-011",
+    "prop-swx-012",
+    "prop-swx-026",
+    "prop-swx-038",
+    "prop-swx-039",
+    "prop-swx-057",
+    "rf-ant-erp-020",
+    "rf-ant-erp-028",
+    "rf-ant-magloop-018",
+    "rf-ant-magloop-022",
+    "rf-ant-magloop-023",
+    "rf-ant-wire-005",
+    "rf-ant-wire-013",
+    "rf-ant-wire-027",
+    "rf-ant-wire-028",
+    "rf-ant-wire-033",
+    "rf-bias-004",
+    "rf-bias-014",
+    "rf-bias-034",
+    "rf-bias-035",
+    "rf-bias-037",
+    "rf-fault-003",
+    "rf-fault-014",
+    "rf-fault-026",
+    "rf-fault-029",
+    "rf-fault-044",
+    "rf-friis-001",
+    "rf-friis-025",
+    "rf-friis-027",
+    "rf-lmatch-007",
+    "rf-lmatch-028",
+    "rf-osc-clapp-028",
+    "rf-osc-colpitts-005",
+    "rf-osc-colpitts-012",
+    "rf-osc-colpitts-015",
+    "rf-osc-colpitts-020",
+    "rf-osc-colpitts-033",
+    "rf-osc-hartley-003",
+    "rf-osc-hartley-006",
+    "rf-osc-hartley-015",
+    "rf-osc-hartley-018",
+    "rf-power-imd-006",
+    "rf-power-imd-007",
+    "rf-power-imd-028",
+    "rf-smith-swr-009",
+    "rf-smith-swr-027",
+    "rf-smith-swr-037",
+    "rf-smith-swr-038",
+    "rf-superhet-016",
+    "rf-superhet-020",
+    "rf-superhet-030",
+    "rf-superhet-033",
+    "rf-txline-015",
+    "rf-txline-016",
+    "rf-txline-022",
+    "rf-txline-030"
+  ]
+}

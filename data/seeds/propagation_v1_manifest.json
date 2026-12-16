@@ -1,0 +1,21 @@
+{
+  "built_at_utc": "2026-12-06 11:35:11 UTC",
+  "random_seed": 20261120,
+  "seed_path": "data/seeds/propagation_v1.jsonl",
+  "license": "Original programmatic physics synthesis (CC0 / project-owned)",
+  "counts": {
+    "total": 300,
+    "by_lang": {
+      "zh": 150,
+      "en": 150
+    },
+    "by_kind": {
+      "great_circle": 60,
+      "ionosphere": 60,
+      "space_weather": 60,
+      "link_budget": 60,
+      "sat_doppler": 30,
+      "eme": 30
+    }
+  }
+}

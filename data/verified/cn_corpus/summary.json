@@ -1,0 +1,90 @@
+{
+  "time_utc": "2026-12-06T11:37:36.119625+00:00",
+  "branch_intent": "data/cn-corpus",
+  "n_seeds": 1464,
+  "n_closed": 20,
+  "generate_raw": 1484,
+  "judge_raw": 1484,
+  "open_assembled": 1464,
+  "closed_assembled": 20,
+  "open_by_pool": {
+    "crac-2025": {
+      "attempted": 1375,
+      "verified": 1255,
+      "unsure": 0,
+      "fail": 120
+    },
+    "cn-miit67": {
+      "attempted": 58,
+      "verified": 52,
+      "unsure": 0,
+      "fail": 6
+    },
+    "cn-order672": {
+      "attempted": 20,
+      "verified": 17,
+      "unsure": 0,
+      "fail": 3
+    },
+    "cn-order62": {
+      "attempted": 4,
+      "verified": 4,
+      "unsure": 0,
+      "fail": 0
+    },
+    "cn-exam-std": {
+      "attempted": 2,
+      "verified": 2,
+      "unsure": 0,
+      "fail": 0
+    },
+    "cn-homebrew": {
+      "attempted": 2,
+      "verified": 1,
+      "unsure": 0,
+      "fail": 1
+    },
+    "cn-callsign": {
+      "attempted": 3,
+      "verified": 3,
+      "unsure": 0,
+      "fail": 0
+    }
+  },
+  "closed_by_pool": {
+    "cn-miit67": {
+      "attempted": 20,
+      "verified": 1,
+      "unsure": 11,
+      "fail": 8
+    }
+  },
+  "closed_pool_mix": {
+    "cn-miit67": 20
+  },
+  "cost": {
+    "cap_cny": 12.0,
+    "cny_per_usd": 7.15,
+    "usd_total": 1.226427,
+    "cny_total": 8.769,
+    "per_model": {
+      "deepseek-flash": {
+        "calls": 1486,
+        "input_tokens": 523586,
+        "output_tokens": 313827,
+        "usd": 0.266834,
+        "cny": 1.9079
+      },
+      "deepseek-v4-pro": {
+        "calls": 1484,
+        "input_tokens": 599226,
+        "output_tokens": 284901,
+        "usd": 0.959593,
+        "cny": 6.8611
+      }
+    },
+    "stopped": false,
+    "stop_reason": ""
+  },
+  "stopped_reason": null
+}

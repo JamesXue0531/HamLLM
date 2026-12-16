@@ -1,8 +1,17 @@
 # HamLLM
 
-业余无线电专用语言模型的语料试点（CPT → SFT → DPO，基座预定 Qwen3 8B）。本仓库是**私有**试点代码与核验结果，不是训练权重。
+业余无线电与射频工程专用双语语言模型项目（**最新交付版 `HamLLM v6.1 Open`：基座 `Qwen/Qwen4-35B-A3B`，4-bit QLoRA SFT → Redline DPO**；早期语料试点基座 `Qwen/Qwen3-8B`）。本 GitHub 仓库存放数据构建、规则+模型核验、训练/评测脚本与里程碑报告；微调权重（LoRA Adapter）与 100% 开放可商用双语数据集通过 Hugging Face 发布（本地打包目录 `release/hamllm_v61_open/`，一键发布脚本 `scripts/upload_to_hf.py`）。
 
-A ham-radio-only language-model corpus pilot (CPT → SFT → DPO; planned base Qwen3 8B). This **private** repo holds pilot code and verification results, not trained weights.
+A bilingual amateur-radio & RF-engineering specialist LLM project (**latest release `HamLLM v6.1 Open`: base `Qwen/Qwen4-35B-A3B`, 4-bit QLoRA SFT → Redline DPO**; initial corpus pilot on `Qwen/Qwen3-8B`). This GitHub repository holds corpus synthesis, deterministic + judge verification, training/evaluation pipelines, and milestone reports; LoRA weights and the 100% open/commercial-safe bilingual datasets are published on Hugging Face (packaged under `release/hamllm_v61_open/`, uploaded via `scripts/upload_to_hf.py`).
+
+## 最新里程碑：HamLLM v6.1 Open (`Qwen/Qwen4-35B-A3B`)
+
+- **合规谱系（100% Open / Commercial-Safe）**：零 Grok 数据、零 PySDR `CC BY-NC-SA` 非商用内容、零官方考试多选题干入训、零留出集泄漏。
+- **MoE 安全 LoRA 作用域（`attn_shared`）**：仅训练 10 层 Full Self-Attention 与 30 层 GatedDeltaNet Linear Attention 的 7 类投影层（`r=16, alpha=16`，共 `14.25M` 可训练参数，约占 35B 总参数 `0.041%`），严格跳过全部 256 个路由专家（`routed_expert_lora_params = 0`）。
+- **两阶段对齐（1× H100 80GB）**：
+  - **Stage 1 (`v6 Open SFT`)**：8,802 条双语指令样本（3.59M tokens，`response_only_loss=True`，21.1 分钟，Loss `1.312`）。
+  - **Stage 2 (`v6.1 Redline DPO`)**：109 对双语高危法规与射频安全红线偏好对（69 中文 / 40 英文，冻结 `v6` SFT 作为 KL 锚点，`beta=0.1, rpo_alpha=0.1`，4.3 分钟，Loss `0.373`）。
+- **核心评测（详见 `reports/v6.1_open_eval_summary.md`）**：24 场景双语实战靶场（25 项红线检查）从原版基座 **16/25 (64.0%)** 提升至 **21/25 (84.0%，人工复核 24/25)**；零考试多选题入训前提下，281 题四库留出集保持 **83.3%**（Technician **95.1%** / General **88.1%** / Extra **93.3%** / CRAC **73.9%**）。
 
 ## 规则 / Rules
 
