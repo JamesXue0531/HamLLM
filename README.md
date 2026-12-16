@@ -6,6 +6,8 @@ A bilingual amateur-radio & RF-engineering specialist LLM project (**latest rele
 
 ## 最新里程碑：HamLLM v6.1 Open (`Qwen/Qwen4-35B-A3B`)
 
+- **Hugging Face LoRA 权重**: [`BT2077/HamLLM-v6.1-Qwen4-35B-A3B-LoRA`](https://huggingface.co/BT2077/HamLLM-v6.1-Qwen4-35B-A3B-LoRA)
+- **Hugging Face 双语开源数据集**: [`BT2077/HamLLM-v6.1-Open-Dataset`](https://huggingface.co/datasets/BT2077/HamLLM-v6.1-Open-Dataset)
 - **合规谱系（100% Open / Commercial-Safe）**：零 Grok 数据、零 PySDR `CC BY-NC-SA` 非商用内容、零官方考试多选题干入训、零留出集泄漏。
 - **MoE 安全 LoRA 作用域（`attn_shared`）**：仅训练 10 层 Full Self-Attention 与 30 层 GatedDeltaNet Linear Attention 的 7 类投影层（`r=16, alpha=16`，共 `14.25M` 可训练参数，约占 35B 总参数 `0.041%`），严格跳过全部 256 个路由专家（`routed_expert_lora_params = 0`）。
 - **两阶段对齐（1× H100 80GB）**：
